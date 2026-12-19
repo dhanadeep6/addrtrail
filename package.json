@@ -1,10 +1,10 @@
 {
-  "name": "leasewatch",
+  "name": "addrtrail",
   "version": "0.6.0",
   "private": true,
   "license": "MIT",
   "type": "module",
-  "repository": "github:dhanadeep6/leasewatch",
+  "repository": "github:dhanadeep6/addrtrail",
   "scripts": {
     "start": "node server.js",
     "demo": "node server.js --demo",

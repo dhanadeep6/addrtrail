@@ -283,4 +283,4 @@ const certs=config.clientCA?{ca:readFileSync(config.clientCA),requestCert:true,r
 const server=tls?https.createServer({key:readFileSync(config.key),cert:readFileSync(config.cert),...certs},serve):http.createServer(serve)
 server.requestTimeout=30000
 server.headersTimeout=10000
-server.listen(port,host,()=>console.log('Leasewatch '+(demo?'demo ':'')+(tls?'https':'http')+'://'+host+':'+server.address().port))
+server.listen(port,host,()=>console.log('AddrTrail '+(demo?'demo ':'')+(tls?'https':'http')+'://'+host+':'+server.address().port))

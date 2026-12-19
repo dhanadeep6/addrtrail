@@ -1,5 +1,5 @@
 {
-  "server": "https://leasewatch.example.org:8443",
+  "server": "https://addrtrail.example.org:8443",
   "jobs": [
     {
       "name": "East Wi-Fi",

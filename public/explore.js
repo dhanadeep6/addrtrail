@@ -89,7 +89,7 @@ function downloadCSV(list,view){
   }).join(','))
   const url=URL.createObjectURL(new Blob(['\ufeff'+[fields.join(','),...lines].join('\r\n')],{type:'text/csv;charset=utf-8'}))
   const a=document.createElement('a')
-  a.download=(mask?'leasewatch-masked-':'leasewatch-')+data.time+'.csv'
+  a.download=(mask?'addrtrail-masked-':'addrtrail-')+data.time+'.csv'
   a.href=url
   a.click()
   setTimeout(()=>URL.revokeObjectURL(url),1000)

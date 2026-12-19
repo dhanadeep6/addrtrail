@@ -1,4 +1,4 @@
-# Leasewatch v0.6 pilot
+# AddrTrail v0.6 pilot
 
 See [Operational readiness](readiness.md) for the v0.6 features and remaining acceptance criteria.
 

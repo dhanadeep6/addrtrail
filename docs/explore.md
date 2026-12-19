@@ -1,8 +1,8 @@
-# Leasewatch v0.3 operator guide
+# AddrTrail v0.3 operator guide
 
 ## Start with one site
 
-Run **npm run wizard** from the checkout on the host that will run Leasewatch. Open the link on that machine. It contains a one-time secret, expires after ten minutes and is cleared from the address bar when loaded. Run the wizard again if you reload the page. Use one setup session at a time. Do not open the link through a proxy or send it to other people.
+Run **npm run wizard** from the checkout on the host that will run AddrTrail. Open the link on that machine. It contains a one-time secret, expires after ten minutes and is cleared from the address bar when loaded. Run the wizard again if you reload the page. Use one setup session at a time. Do not open the link through a proxy or send it to other people.
 
 Pick a site, choose a collector type and give each collector a unique name. Agent names must match COMPUTERNAME. Save once. New entries go to config.json. Existing entries remain unchanged. Start or restart the server. On a new deployment the dashboard listens on http://127.0.0.1:8443. Follow [operations](operations.md) for TLS, tokens and actual collection. The wizard only creates the configuration.
 

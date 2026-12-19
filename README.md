@@ -1,9 +1,11 @@
-# Leasewatch
+# AddrTrail
 
-[![Test](https://github.com/dhanadeep6/leasewatch/actions/workflows/test.yml/badge.svg)](https://github.com/dhanadeep6/leasewatch/actions/workflows/test.yml)
+Previously Leasewatch. For an existing checkout run `git remote set-url origin https://github.com/dhanadeep6/addrtrail.git`. Keep the existing data directory, LEASEWATCH_* settings, Windows task and Prometheus names. When upgrading with Compose, reuse the original project name to keep the same volumes.
+
+[![Test](https://github.com/dhanadeep6/addrtrail/actions/workflows/test.yml/badge.svg)](https://github.com/dhanadeep6/addrtrail/actions/workflows/test.yml)
 [MIT license](LICENSE) · [Collector setup](docs/operations.md) · [Security](SECURITY.md)
 
-**Which IP is this laptop using now?** Leasewatch combines Windows DHCP leases, switch ports, wireless sessions and optional Windows agent reports in a self-hosted IPv4 and IPv6 dashboard. It never changes a lease.
+**Which IP is this laptop using now?** AddrTrail combines Windows DHCP leases, switch ports, wireless sessions and optional Windows agent reports in a self-hosted IPv4 and IPv6 dashboard. It never changes a lease.
 
 | Example laptop | DHCP record | Endpoint evidence | Result |
 | --- | --- | --- | --- |
@@ -14,11 +16,11 @@ Click either IP to inspect the source timestamps, linked adapters and recent han
 
 ## Try the demo
 
-Download the [source ZIP](https://github.com/dhanadeep6/leasewatch/archive/refs/heads/main.zip) and extract it, or clone the repository.
+Download the [source ZIP](https://github.com/dhanadeep6/addrtrail/archive/refs/heads/main.zip) and extract it, or clone the repository.
 
 ~~~sh
-git clone https://github.com/dhanadeep6/leasewatch.git
-cd leasewatch
+git clone https://github.com/dhanadeep6/addrtrail.git
+cd addrtrail
 ~~~
 
 Choose **one** launch method and open [localhost:8787](http://127.0.0.1:8787). Sample data stays in memory.

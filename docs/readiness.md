@@ -1,4 +1,4 @@
-# Leasewatch v0.6 operational readiness
+# AddrTrail v0.6 operational readiness
 
 Use a staging instance first. Back up data and configuration separately. Restart after changing config.json. The new settings below are optional. Leave them out to keep the previous defaults. Keep private files outside source control. Mount each required file read-only if using Docker.
 
@@ -46,7 +46,7 @@ Review private/directory.json and set directoryFile to its path. The command ref
 
 ## Detect source drift
 
-Run **npm run baseline** on a reviewed configuration. Set baselineFile to private/baseline.json. Restart after changes and compare in Operational checks. The baseline uses source names, type, site, VRF, VLAN, router, switch, AP and platform. It excludes tokens. To propose a replacement, run **npm run baseline -- private/proposed.json** and review the differences independently. This covers Leasewatch source configuration. Device running configurations require separate collection.
+Run **npm run baseline** on a reviewed configuration. Set baselineFile to private/baseline.json. Restart after changes and compare in Operational checks. The baseline uses source names, type, site, VRF, VLAN, router, switch, AP and platform. It excludes tokens. To propose a replacement, run **npm run baseline -- private/proposed.json** and review the differences independently. This covers AddrTrail source configuration. Device running configurations require separate collection.
 
 ## Monitor multiple installations
 
