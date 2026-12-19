@@ -1,4 +1,6 @@
-# Leasewatch v0.5 pilot
+# Leasewatch v0.6 pilot
+
+See [Operational readiness](readiness.md) for the v0.6 features and remaining acceptance criteria.
 
 The release numbers below refer to the requested roadmap. Some early features are already in this pilot. The project has not passed a production acceptance review.
 
@@ -8,7 +10,7 @@ The release numbers below refer to the requested roadmap. Some early features ar
 | v0.4 integrations and topology | JSON manifests, CSV, bridge ports and expandable reported paths | Device-specific certification and LLDP uplink discovery |
 | v0.5 replay and confidence | Archived samples, evidence labels and source outage preview | Long-running storage tests and retention policy review |
 | v0.6 analytics | Capacity alerts and linear exhaustion estimates | Validate against real weekday cycles and changing pools |
-| v0.7 enterprise and branches | Reader certificates, two roles, site-specific collector tokens and branch polling | Entra/OIDC SSO, delegated site permissions, fleet management and resilient queues |
+| v0.7 enterprise and branches | Reader certificates, site-scoped bearer access, fleet checks and dual branch delivery | Entra/OIDC SSO, centralized fleet management and resilient queues |
 | v0.8 assistant | Browser evidence lookup and optional local Ollama summaries | Broader natural-language queries and model evaluation |
 | v0.9 hardening | Input bounds, TLS, compressed responses, automated tests and a local HTTP workload | Independent security review, sustained multi-user and outage testing |
 | v1.0 stable | No stable release yet | Production trials, upgrades, disaster recovery, compatibility and support commitments |

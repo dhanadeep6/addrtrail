@@ -49,7 +49,11 @@ Open [localhost:8443](http://127.0.0.1:8443) on the server. Copy the viewer toke
 
 Follow the [setup guide](docs/operations.md) for Windows DHCP, multi-site monitoring, Docker with TLS, agent installation and network profiles. The dashboard refreshes every 10 seconds. Windows address changes trigger a report with periodic polling as a fallback.
 
-## New in the v0.5 pilot
+## New in the v0.6 pilot
+
+Use **Operations → IP investigation** to inspect a saved address and **Operational checks** to see incident evidence and source drift. The [deployment and recovery guide](docs/readiness.md) covers directory exports, privacy, secondary delivery, fleet health, audit logs, offline bundles and restore drills.
+
+## Operations workspace
 
 Open **Operations** for a site-specific investigation workspace. Try **Compare** in a fresh demo to see the two sides of the Wi-Fi to Ethernet handoff. In **Digital twin**, select a reported switch or access point to see which endpoints depend on that path. No infrastructure changes are made.
 
