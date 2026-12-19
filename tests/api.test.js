@@ -12,6 +12,8 @@ test('collector authentication, replacement, history and separation from viewer'
   execFileSync(process.execPath,[resolve('configure.js'),'switch:floor','agent:FIN-014','wifi:branch:East'],{cwd})
   const cfg=JSON.parse(readFileSync(join(cwd,'config.json')))
   cfg.port=0
+  const east='e'.repeat(48)
+  cfg.siteReaders=[{token:east,sites:['East']}]
   writeFileSync(join(cwd,'config.json'),JSON.stringify(cfg))
   const child=spawn(process.execPath,[resolve('server.js')],{cwd})
 
@@ -70,6 +72,15 @@ test('collector authentication, replacement, history and separation from viewer'
     await call(cfg.sources.branch.token,{rows:[{ip:'10.0.0.2',mac:'123456789012'}]})
     assert.equal((await ready(cfg.monitor)).status,200)
     const overlap=await (await call(cfg.viewer)).json()
+    const restricted=await (await call(east)).json()
+    assert.equal(restricted.rows.length,1)
+    assert.equal(restricted.health.length,1)
+    assert.equal(restricted.transitions.length,0)
+    assert.equal(restricted.rows[0].site,'East')
+    assert.equal((await (await replay(east,at)).json()).rows.length,0)
+    assert.equal((await (await trace(east,at)).json()).rows.length,0)
+    assert.equal((await impact(east)).status,403)
+    assert.equal((await ready(east)).status,403)
     assert.equal(overlap.rows.length,2)
     assert.ok(overlap.rows.every(r=>r.state==='Observed'))
     const lookup=await fetch('http://127.0.0.1:'+cfg.port+'/api/history?site=East&ip=10.0.0.2&at='+overlap.time,{headers:{authorization:'Bearer '+cfg.viewer}})

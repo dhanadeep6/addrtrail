@@ -2,7 +2,7 @@ import {directory,drift,operations,readPrivate} from './assurance.js'
 import {changes,trends,forecast,vendorHint,canonical} from './insights.js'
 import {metricText} from './public/ops.js'
 import {catalog} from './catalog.js'
-import {reader,validateReaders} from './access.js'
+import {reader,validateReaders,restrict} from './access.js'
 import {explain} from './assistant.js'
 import {archive} from './archive.js'
 import {gzip} from 'node:zlib'
@@ -29,7 +29,7 @@ for(const source of Object.values(sources)){
 }
 if(!demo){
   if(!tls && host!=='127.0.0.1') throw Error('TLS required for LAN access')
-  const keys=[config.viewer,...(config.monitor!==undefined?[config.monitor]:[]),...Object.values(sources).map(s=>s.token)]
+  const keys=[config.viewer,...(config.siteReaders||[]).map(r=>r.token),...(config.monitor!==undefined?[config.monitor]:[]),...Object.values(sources).map(s=>s.token)]
   if(keys.some(k=>typeof k!=='string'||k.length<32)||new Set(keys).size!==keys.length ||
     Object.values(sources).some(s=>!Object.hasOwn(ttl,s.kind))) throw Error('Use unique long tokens and valid source types')
   mkdirSync('data',{recursive:true})
@@ -148,14 +148,17 @@ async function handle(req,res){
     return res.end(readFileSync('public/'+file[req.url]))
   }
   const auth=req.headers.authorization
-  const role=demo?'viewer':reader(req,config)
+  const limited=config.siteReaders?.find(entry=>auth==='Bearer '+entry.token)
+  const sites=limited?new Set(limited.sites):null
+  const role=demo||limited?'viewer':reader(req,config)
   if(config.audit){
     const path=req.url.split('?')[0]
     const route=['/metrics','/api/ready','/api/catalog','/api/status','/api/replay','/api/history','/api/trace','/api/impact','/api/ask','/api/snapshot'].includes(path)?path:'other'
-    const principal=role||((route==='/api/snapshot'&&collectors.has(auth))?'collector':'unknown')
+    const principal=limited?'site-viewer':role||((route==='/api/snapshot'&&collectors.has(auth))?'collector':'unknown')
     const started=performance.now()
     res.on('finish',()=>console.log(JSON.stringify({at:now(),route,principal,status:res.statusCode,ms:Math.round(performance.now()-started)})))
   }
+  if(sites&&(req.method!=='GET'||!['/api/status','/api/replay','/api/trace','/api/history','/api/catalog'].includes(req.url.split('?')[0])))return send(403,'Site reader restricted')
   if(req.method==='GET'&&req.url==='/api/ready'){
     if(!role)return send(401,'Reader required')
     const time=now()
@@ -201,7 +204,7 @@ async function handle(req,res){
       return send(200,{monitor:true,certificate:!!config.clientCA,time:now(),rows:[],events:[],transitions:[],health})
     }
     if(role!=='viewer') return send(401,'Viewer token required')
-    return send(200,report())
+    return send(200,restrict(report(),sites))
   }
   if(req.method==='GET'&&req.url.startsWith('/api/trace?')){
     if(role!=='viewer')return send(401,'Viewer required')
@@ -211,7 +214,7 @@ async function handle(req,res){
     if(!ip||!Number.isSafeInteger(at)||at<=0||at>now())return send(400,'Specify IP and past Unix time')
     const frame=demo&&at>=now()-3600?report(at,true):frames.read(at)
     if(!frame)return send(200,{at,ip,gap:true,rows:[]})
-    const rows=frame.rows.filter(r=>r.ip===ip&&['site','vrf','vlan'].every(k=>!p.has(k)||String(r[k]??'')===p.get(k)))
+    const rows=frame.rows.filter(r=>(!sites||sites.has(r.site))&&r.ip===ip&&['site','vrf','vlan'].every(k=>!p.has(k)||String(r[k]??'')===p.get(k)))
     return send(200,{at,ip,gap:false,sampled:frame.time,rows})
   }
   if(req.method==='GET'&&req.url.startsWith('/api/replay?')){
@@ -223,7 +226,7 @@ async function handle(req,res){
     if(!frame)return send(404,'No sample within 90 seconds before the selected time.')
     const events=db.prepare('SELECT * FROM events WHERE at<=? ORDER BY rowid DESC LIMIT 500').all(frame.time).map(e=>({...JSON.parse(e.payload),at:e.at}))
     const transitions=db.prepare("SELECT * FROM transitions WHERE json_extract(payload,'$.at')<=? ORDER BY rowid DESC LIMIT 500").all(frame.time).map(e=>({...JSON.parse(e.payload),owner:e.id}))
-    return send(200,{...frame,replay:true,certificate:!!config.clientCA,activity:bindings.list(frame.time),events,transitions,range:frames.range()})
+    return send(200,restrict({...frame,replay:true,certificate:!!config.clientCA,activity:bindings.list(frame.time),events,transitions,range:frames.range()},sites))
   }
   if(!demo&&req.method==='GET'&&req.url.startsWith('/api/history?')){
     if(role!=='viewer')return send(401,'Viewer required')
@@ -232,6 +235,7 @@ async function handle(req,res){
     try{ip=canonical(params.get('ip'))}catch{return send(400,'Invalid IP')}
     const site=params.get('site')||'Default', at=Number(params.get('at'))
     if(!ip||!Number.isSafeInteger(at)||at<=0||at>now())return send(400,'Specify ip, site and past Unix time')
+    if(sites&&!sites.has(site))return send(403,'Site reader restricted')
     const records=db.prepare("SELECT at, payload FROM events WHERE at<=? AND json_extract(payload,'$.ip')=? AND coalesce(json_extract(payload,'$.site'),'Default')=? ORDER BY rowid DESC LIMIT 25").all(at,ip,site)
     return send(200,{ip,site,at,changes:records.map(e=>({...JSON.parse(e.payload),at:e.at}))})
   }
