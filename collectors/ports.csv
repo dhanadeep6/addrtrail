@@ -1,0 +1,3 @@
+Status,ClientMAC,IPv4,Port
+Connected,02:00:00:00:00:01,10.20.4.102,SW-02/11
+Disconnected,02:00:00:00:00:03,10.20.4.104,SW-02/13

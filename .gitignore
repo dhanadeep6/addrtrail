@@ -1,0 +1,16 @@
+data/
+node_modules/
+private/
+*.pem
+*.key
+*.pfx
+*.crt
+*.db*
+*.log
+*.zip
+config*.json
+.env*
+*.local.*
+*.csv
+!collectors/ports.csv
+*.token

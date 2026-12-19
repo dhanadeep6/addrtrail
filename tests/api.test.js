@@ -1,0 +1,53 @@
+import {spawn,execFileSync} from 'node:child_process'
+import {once} from 'node:events'
+import {readFileSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join,resolve} from 'node:path'
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+test('collector authentication, replacement, history and separation from viewer',async t=>{
+  const cwd=mkdtempSync(join(tmpdir(),'watch-test-'))
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
+  execFileSync(process.execPath,[resolve('configure.js'),'switch:floor','agent:FIN-014','wifi:branch:East'],{cwd})
+  const cfg=JSON.parse(readFileSync(join(cwd,'config.json')))
+  cfg.port=0
+  writeFileSync(join(cwd,'config.json'),JSON.stringify(cfg))
+  const child=spawn(process.execPath,[resolve('server.js')],{cwd})
+
+  try{
+    child.stderr.on('data',chunk=>process.stderr.write(chunk))
+    const [message]=await once(child.stdout,'data',{signal:AbortSignal.timeout(5000)})
+    cfg.port=Number(String(message).trim().split(':').pop())
+    const call=(token,body)=>fetch('http://127.0.0.1:'+cfg.port+'/api/'+(body?'snapshot':'status'),{method:body?'POST':'GET',headers:{authorization:'Bearer '+token},body:JSON.stringify(body)})
+    const token=cfg.sources.floor.token
+    assert.equal((await call(cfg.sources['FIN-014'].token,{host:'other',rows:[]})).status,403)
+    assert.equal((await call(token)).status,401)
+    assert.equal((await call(cfg.viewer,{rows:[]})).status,401)
+    assert.equal((await call(token,{rows:[{}]})).status,400)
+    assert.equal((await call(token,{rows:[{mac:'001122334455',ip:'10.0.0.7'}]})).status,200)
+    assert.equal((await (await call(cfg.viewer)).json()).rows[0].state,'Observed')
+    await call(token,{rows:[]})
+    const state=await (await call(cfg.viewer)).json()
+    assert.equal(state.rows.length,0)
+    assert.equal(state.events[0].state,'Removed')
+    for(const i of [1,2]){
+      const res=await call(cfg.sources['FIN-014'].token,{host:'FIN-014',target:'10.0.0.7',rows:[{mac:'02000000000'+i,ip:'10.0.0.'+i,preferred:true,up:true}]})
+      assert.equal(res.status,200)
+    }
+    const history=(await (await call(cfg.viewer)).json()).transitions
+    assert.equal(history[0].from.ip,'10.0.0.1')
+    assert.equal(history[0].to.ip,'10.0.0.2')
+    const limited=await (await call(cfg.monitor)).json()
+    assert.equal(limited.health.length,3)
+    assert.equal(limited.rows.length+limited.events.length+limited.transitions.length,0)
+    await call(cfg.sources.branch.token,{rows:[{ip:'10.0.0.2',mac:'123456789012'}]})
+    const overlap=await (await call(cfg.viewer)).json()
+    assert.equal(overlap.rows.length,2)
+    assert.ok(overlap.rows.every(r=>r.state==='Observed'))
+    const lookup=await fetch('http://127.0.0.1:'+cfg.port+'/api/history?site=East&ip=10.0.0.2&at='+overlap.time,{headers:{authorization:'Bearer '+cfg.viewer}})
+    assert.equal((await lookup.json()).changes[0].mac,'123456789012')
+  } finally {
+    if(child.exitCode===null){const done=once(child,'exit');child.kill();await done}
+  }
+})

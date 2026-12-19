@@ -1,0 +1,1 @@
+{"csv":"collectors/ports.csv","filters":{"Status":"Connected"},"fields":{"mac":"ClientMAC","ip":"IPv4","location":"Port"}}

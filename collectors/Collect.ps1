@@ -1,0 +1,144 @@
+param(
+    [Parameter(Mandatory)][uri]$Server,
+    [ValidateSet('Agent','DHCP','Network')][string]$Mode='Agent',
+    [string]$Target,
+    [string]$DhcpServer=$env:COMPUTERNAME,
+    [string]$Profile,
+    [string]$Token=$env:LEASEWATCH_TOKEN,
+    [int]$Interval=30,
+    [switch]$Once,
+    [switch]$Preview
+)
+$ErrorActionPreference='Stop'
+if ($Server.Scheme -ne 'https' -and !$Server.IsLoopback) { throw 'Use HTTPS' }
+if (!$Token -and !$Preview -and $Mode -eq 'Agent' -and (Test-Path (Join-Path $PSScriptRoot 'agent.token'))) {
+    $Token=(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'agent.token') -Raw).Trim()
+}
+if (!$Preview -and !$Token) { throw 'Set LEASEWATCH_TOKEN' }
+if ($Mode -eq 'Agent' -and !$Target) { throw 'Set Target to an internal IPv4 destination' }
+
+function Get-EndpointSnapshot {
+    $best = $null
+    try { $best = Find-NetRoute -RemoteIPAddress $Target | Where-Object { $_.IPAddress } | Select-Object -First 1 }
+    catch { Write-Warning 'Route unavailable' }
+    $addresses = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.AddressState -eq 'Preferred' })
+    $rows = foreach ($adapter in Get-NetAdapter -Physical) {
+        $mac=$adapter.MacAddress
+        if (!$mac) { continue }
+        $link = switch ([int]$adapter.NdisPhysicalMedium) {
+            9 {'Wi-Fi'} 1 {'Wi-Fi'} 14 {'Ethernet'} default {$adapter.Name}
+        }
+        if ($adapter.Status -in 'Disconnected','Disabled','Not Present') {
+            @{mac=$mac;link=$link;up=$false}
+        } elseif ($adapter.Status -eq 'Up') {
+            foreach ($addr in $addresses) {
+                if ($addr.InterfaceIndex -eq $adapter.ifIndex -and $addr.IPAddress -notlike '169.254.*') {
+                    @{mac=$mac;link=$link;up=$true;ip=$addr.IPAddress;preferred=($addr.IPAddress -eq $best.IPAddress -and $addr.InterfaceIndex -eq $best.InterfaceIndex)}
+                }
+            }
+        }
+    }
+    @{target=$Target;host=$env:COMPUTERNAME;user=(Get-CimInstance Win32_ComputerSystem).UserName;rows=@($rows)}
+}
+
+function Get-LeaseSnapshot {
+    $rows = foreach ($scope in Get-DhcpServerv4Scope -ComputerName $DhcpServer) {
+        foreach ($lease in Get-DhcpServerv4Lease -ComputerName $DhcpServer -ScopeId $scope.ScopeId) {
+            $mac=$lease.ClientId -replace '[-:]',''
+            if ($mac -match '^[a-fA-F0-9]{12}$') {
+                @{mac=$mac;ip=$lease.IPAddress.ToString();host=$lease.HostName}
+            } else { Write-Warning "Skipped non-MAC client ID for $($lease.IPAddress)" }
+        }
+    }
+    @{rows=@($rows)}
+}
+
+function Get-MappedValue($Item,[string]$Path) {
+    if (!$Path) { return $null }
+    foreach ($part in $Path.Split('.')) { $Item=$Item.$part }
+    return $Item
+}
+
+function Get-NetworkSnapshot {
+    $cfg=Get-Content -LiteralPath $Profile -Raw | ConvertFrom-Json
+    $stamp=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    if ($cfg.bridge) {
+        . (Join-Path $PSScriptRoot 'Bridge.ps1')
+        return @{rows=@(Get-BridgeRows $cfg)}
+    }
+    if ($cfg.csv) {
+        $stamp=([DateTimeOffset](Get-Item -LiteralPath $cfg.csv).LastWriteTimeUtc).ToUnixTimeSeconds()
+        if ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()-$stamp -gt 180) { throw 'Stale CSV export' }
+        $items=@(Import-Csv -LiteralPath $cfg.csv)
+    } else {
+        if (([uri]$cfg.url).Scheme -ne 'https') { throw 'HTTPS required' }
+        $headers=@{}
+        if ($cfg.header) {
+            if (!$env:NETWORK_API_TOKEN) { throw 'Set NETWORK_API_TOKEN' }
+            $headers[$cfg.header]=[string]$cfg.prefix+$env:NETWORK_API_TOKEN
+        }
+        $response=Invoke-RestMethod -Uri $cfg.url -Headers $headers -MaximumRedirection 0 -TimeoutSec 20
+        $items=$response
+        if ($cfg.path) { $items=Get-MappedValue $response $cfg.path }
+        if ($null -eq $items) { throw 'Missing client list' }
+    }
+    $rows=foreach ($item in $items) {
+        $include=$true
+        foreach ($filter in $cfg.filters.PSObject.Properties) {
+            if ((Get-MappedValue $item $filter.Name) -ne $filter.Value) { $include=$false }
+        }
+        if (!$include) { continue }
+        $row=@{seen=$stamp}
+        foreach ($field in $cfg.fields.PSObject.Properties) {
+            $value=Get-MappedValue $item $field.Value
+            if ($field.Name -eq 'seen') {
+                if (!$value) { throw 'Missing observation time' }
+                $row.seen=[long]$value
+            } else { $row[$field.Name]=[string]$value }
+        }
+        if (!$row.mac) { throw 'Check MAC mapping' }
+        if ($cfg.directoryServer -and $row.user) {
+            $identity=($row.user -split '\\')[-1]
+            $account=Get-ADUser -Identity $identity -Server $cfg.directoryServer
+            if (!$account.Enabled) { $row.user='' }
+            else { $row.user=$account.UserPrincipalName }
+        }
+        $row
+    }
+    @{rows=@($rows)}
+}
+
+$watch=$false
+$eventName='Leasewatch-'+[guid]::NewGuid().ToString()
+if ($Mode -eq 'Agent' -and !$Once -and !$Preview) {
+    try {
+        Register-ObjectEvent -InputObject ([System.Net.NetworkInformation.NetworkChange]) -EventName NetworkAddressChanged -SourceIdentifier $eventName | Out-Null
+        $watch=$true
+    } catch { Write-Warning 'Address change notifications unavailable. Using periodic polling.' }
+}
+try {
+do {
+    try {
+        $body=switch ($Mode) {
+            Agent {Get-EndpointSnapshot}
+            DHCP {Get-LeaseSnapshot}
+            Network {Get-NetworkSnapshot}
+        }
+        $json=ConvertTo-Json -InputObject $body -Depth 5 -Compress
+        if ($Preview) { $json; break }
+        Invoke-RestMethod -Uri ([uri]::new($Server,'/api/snapshot')) -Method Post -MaximumRedirection 0 -Headers @{Authorization="Bearer $Token"} -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json)) -TimeoutSec 20
+    } catch {
+        if ($Once -or $Preview) { throw }
+        Write-Warning $_.Exception.Message
+    }
+    if ($watch) {
+        if (Wait-Event -SourceIdentifier $eventName -Timeout $Interval) {
+            Start-Sleep -Milliseconds 1200
+            Remove-Event -SourceIdentifier $eventName -ErrorAction SilentlyContinue
+        }
+    } elseif (!$Once) { Start-Sleep -Seconds $Interval }
+} while (!$Once)
+
+} finally {
+    if ($watch) { Unregister-Event -SourceIdentifier $eventName }
+}

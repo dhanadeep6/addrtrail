@@ -1,0 +1,28 @@
+name: Test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - run: node --check public/app.js
+      - run: node scripts/benchmark.js
+      - shell: pwsh
+        run: ./tests/collectors.ps1
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up -d --build
+      - run: curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:8787/api/status | grep -q '"demo":true'
+      - if: always()
+        run: docker compose down

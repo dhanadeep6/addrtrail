@@ -1,0 +1,1 @@
+{"csv":"private/accounting.csv","filters":{"Active":"true"},"fields":{"mac":"Calling-Station-Id","user":"User-Name","ip":"Framed-IP-Address","location":"NAS-Identifier","seen":"Last-Update","link":"Medium"}}

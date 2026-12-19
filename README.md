@@ -1,0 +1,66 @@
+# Leasewatch
+
+[![Test](https://github.com/dhanadeep6/leasewatch/actions/workflows/test.yml/badge.svg)](https://github.com/dhanadeep6/leasewatch/actions/workflows/test.yml)
+[MIT license](LICENSE) · [Collector setup](docs/operations.md) · [Security](SECURITY.md)
+
+**Which IP is this laptop using now?** Leasewatch combines Windows DHCP leases, switch ports, wireless sessions and optional Windows agent reports in a self-hosted IPv4 dashboard. It never changes a lease.
+
+| Example laptop | DHCP record | Endpoint evidence | Result |
+| --- | --- | --- | --- |
+| FIN-014 over Wi-Fi | 10.20.4.101 | Adapter down | Disconnected |
+| FIN-014 over Ethernet | 10.20.4.102 | Selected for 10.20.0.10 | Preferred route |
+
+Click either IP to inspect the source timestamps, linked adapters and recent handoffs. A lease alone is unconfirmed. A preferred route is destination-specific. Reports do not prove who generated individual packets.
+
+## Try the demo
+
+Download the [source ZIP](https://github.com/dhanadeep6/leasewatch/archive/refs/heads/main.zip) and extract it, or clone the repository.
+
+~~~sh
+git clone https://github.com/dhanadeep6/leasewatch.git
+cd leasewatch
+~~~
+
+Choose **one** launch method and open [localhost:8787](http://127.0.0.1:8787). Sample data stays in memory.
+
+| Environment | Start | Stop |
+| --- | --- | --- |
+| Windows with Node.js 24 | Double-click Start-Demo.cmd | Ctrl+C |
+| Windows, macOS or Linux with Node.js 24 | node server.js --demo | Ctrl+C |
+| npm with Node.js 24 | npm run demo | Ctrl+C |
+| Docker with Compose | docker compose up --build -d | docker compose down |
+
+No npm install, AI model or cloud account is required. If port 8787 is busy, use **node server.js --demo 8788** or set DEMO_PORT for Compose.
+
+## Start a private pilot
+
+Use Node.js 24. Replace the sample names and omit collectors you do not have.
+
+~~~sh
+node configure.js dhcp:HQ switch:Floor2 wifi:Campus agent:FIN-014
+npm start
+~~~
+
+Open [localhost:8443](http://127.0.0.1:8443) on the server. Copy the viewer token from the locally generated **config.json** into the sign-in field. The monitor token only shows source health, including source names. A new live instance starts empty. Keep the file private. Configure trusted HTTPS before connecting remote clients.
+
+Follow the [setup guide](docs/operations.md) for Windows DHCP, multi-site monitoring, Docker with TLS, agent installation and network profiles. The dashboard refreshes every 10 seconds. Windows address changes trigger a report with periodic polling as a fallback.
+
+## What you can investigate
+
+- **Addresses** shows the IP, MAC, reported user, adapter state and supporting sources. Conflicts suppress user attribution.
+- **Connections** groups reported attachment points by site and location. Click an address for evidence.
+- **History** shows recent state changes. **Handoffs** tracks changes of the preferred physical adapter for a destination.
+- **Sources** shows freshness. Warnings surface late collectors and conflicts.
+- **Optional tools** include a historical query and local Ollama count summaries. See the [operations guide](docs/operations.md).
+
+## Scope and validation
+
+This is pilot software. Built-in profiles cover simple HTTPS JSON responses, fresh CSV files, selected SNMPv3 bridge tables and active RADIUS accounting exports. Equipment-specific APIs may require adapters. Windows collectors require Windows. No Internet-facing deployment is recommended.
+
+~~~sh
+npm test
+pwsh -File tests/collectors.ps1
+npm run benchmark
+~~~
+
+The benchmark measures 10,000 synthetic lease and switch matches in memory. It does not establish production capacity or detection latency. See [contributing](CONTRIBUTING.md) for test and fixture guidelines.

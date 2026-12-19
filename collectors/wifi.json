@@ -1,0 +1,1 @@
+{"url":"https://controller.example.org/api/clients","header":"Authorization","prefix":"Bearer ","path":"data.clients","filters":{"connected":true},"fields":{"mac":"macAddress","ip":"ipv4","location":"accessPoint.name","user":"identity","seen":"lastSeenUnix"}}

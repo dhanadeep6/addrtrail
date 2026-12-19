@@ -1,0 +1,13 @@
+import {normalize} from './status.js'
+export function sample(t){
+  const hosts=['Fin-014','Fin-014','Eng-023','Ops-008','Design-06','Sales-18','Kiosk-03','Eng-041','Ops-021']
+  const rows=hosts.map((host,i)=>({host,ip:'10.20.4.'+(101+i),mac:'02000000000'+i}))
+  const feed=(kind,rows,age,extra={})=>normalize(kind,{rows,...extra},t-age)
+  return {
+    'HQ DHCP':feed('dhcp',rows,18),
+    'Floor 2 switch':feed('switch',[1,3,6].map(i=>({...rows[i],location:'SW-02 / '+(i+10)})),12),
+    'Campus wireless':feed('wifi',[2,4,5].map(i=>({...rows[i],location:'AP-0'+i+' / Staff'})),23),
+    'Fin-014':feed('agent',[{...rows[0],ip:'',up:false,link:'Wi-Fi'},{...rows[1],up:true,preferred:true,link:'Ethernet'}],4,{host:'Fin-014',user:'Rahul',target:'10.20.0.10'}),
+    'Eng-023':feed('agent',[{...rows[2],up:true,preferred:true,link:'Wi-Fi'}],8,{host:'Eng-023',user:'Priya',target:'10.20.0.10'})
+  }
+}

@@ -1,0 +1,1 @@
+{"url":"https://api.meraki.com/api/v1/networks/NETWORK_ID/clients?perPage=1000","header":"Authorization","prefix":"Bearer ","filters":{"status":"Online","recentDeviceConnection":"Wireless"},"fields":{"mac":"mac","ip":"ip","location":"recentDeviceName","seen":"lastSeen"}}
