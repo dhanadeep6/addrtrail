@@ -51,6 +51,12 @@ Open [localhost:8443](http://127.0.0.1:8443) on the server. Copy the viewer toke
 
 Follow the [setup guide](docs/operations.md) for Windows DHCP, multi-site monitoring, Docker with TLS, agent installation and network profiles. The dashboard refreshes every 10 seconds. Windows address changes trigger a report with periodic polling as a fallback.
 
+## AddrTrail v0.8 pilot
+
+Open **Operations → LLDP neighbors** to see the demo switch links. See the [enterprise staging guide](docs/enterprise.md) for optional OpenID Connect, agent administration, shared PostgreSQL observations, application failover, DHCP usage alerts and local AI triage. Browse the [community catalog](plugins/README.md).
+
+The default demo still requires only Node.js 24 or Docker. OIDC and PostgreSQL use separately locked packages. Shared live state preserves independent local history on each node. The [production acceptance check](docs/enterprise.md#production-acceptance) requires evidence from your own deployment.
+
 ## AddrTrail v0.7 pilot
 
 [Incident notifications](docs/notifications.md) can send a reference to Jira, ServiceNow, Teams Workflows or a JSON receiver. They are disabled by default. Open **Operations → Operational checks** to inspect the local evidence.

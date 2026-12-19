@@ -1,17 +1,17 @@
-# AddrTrail v0.7 pilot
+# AddrTrail v0.8 pilot
 
-See [Notifications](notifications.md) for external delivery and the README for source provenance. See [Operational readiness](readiness.md) for the v0.6 features and remaining acceptance criteria.
+Read the [enterprise guide](enterprise.md) for the current pilot. See [Notifications](notifications.md) for external delivery and the README for source provenance. See [Operational readiness](readiness.md) for the v0.6 features and remaining acceptance criteria.
 
 The release numbers below refer to the requested roadmap. Some early features are already in this pilot. The project has not passed a production acceptance review.
 
 | Goal | Available in the pilot | Remaining validation or work |
 | --- | --- | --- |
 | v0.3 setup and inventory | Local wizard, searchable dashboard and grouped devices | Test with operators and large inventories |
-| v0.4 integrations and topology | JSON manifests, CSV, bridge ports and expandable reported paths | Device-specific certification and LLDP uplink discovery |
+| v0.4 integrations and topology | JSON manifests, CSV, bridge ports, LLDP neighbors and reported paths | Device-specific certification and LLDP port validation |
 | v0.5 replay and confidence | Archived samples, evidence labels and source outage preview | Long-running storage tests and retention policy review |
-| v0.6 analytics | Capacity alerts and linear exhaustion estimates | Validate against real weekday cycles and changing pools |
-| v0.7 enterprise and branches | Reader certificates, site-scoped bearer access, fleet checks and dual branch delivery | Entra/OIDC SSO, centralized fleet management and resilient queues |
-| v0.8 assistant | Browser evidence lookup and optional local Ollama summaries | Broader natural-language queries and model evaluation |
+| v0.6 analytics | Capacity alerts, unusual lease rates and exhaustion estimates | Validate against real weekday cycles and changing pools |
+| v0.7 enterprise and branches | OIDC, reader certificates, scoped access, batch enrollment, shared snapshots and connection failover | Live Entra trials, credential rollout and infrastructure redundancy |
+| v0.8 assistant | Browser evidence lookup and optional local Ollama summaries and constrained triage | Broader natural-language queries and model evaluation |
 | v0.9 hardening | Input bounds, TLS, compressed responses, automated tests and a local HTTP workload | Independent security review, sustained multi-user and outage testing |
 | v1.0 stable | No stable release yet | Production trials, upgrades, disaster recovery, compatibility and support commitments |
 
@@ -56,7 +56,7 @@ The first command sends a real snapshot for each job. The second polls independe
 
 For an existing HTTPS installation, configure clientCA as the path to the trusted reader CA PEM file and readers as a JSON object mapping each explicitly allowed client certificate SHA-256 fingerprint to viewer or monitor. Use uppercase colon-delimited hex as printed by **openssl x509 -in reader.crt -noout -fingerprint -sha256**. Supply at least one viewer. Preserve the generated config keys. In Docker mount the CA read-only as an additional volume.
 
-Start with a test server. Present a trusted, allowlisted certificate from the operator's browser. The server requests certificates, validates the chain and checks the fingerprint on reader routes. Shared viewer and monitor tokens stop working when clientCA is configured. Collector uploads still require their own bearer tokens, so the TLS listener permits clients without certificates. The CLI reader supports bearer mode only. Remove a reader's fingerprint and restart to revoke access. Protect client keys and plan certificate rotation. There is no built-in SSO or certificate lifecycle manager.
+Start with a test server. Present a trusted, allowlisted certificate from the operator's browser. The server requests certificates, validates the chain and checks the fingerprint on reader routes. Shared viewer and monitor tokens stop working when clientCA is configured. Collector uploads still require their own bearer tokens, so the TLS listener permits clients without certificates. The CLI reader supports bearer mode only. Remove a reader's fingerprint and restart to revoke access. Protect client keys and plan certificate rotation. OIDC is available separately. Certificate lifecycle management remains external.
 
 ## Optional local summaries
 
