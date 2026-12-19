@@ -1,3 +1,4 @@
+import {directory,drift,operations,readPrivate} from './assurance.js'
 import {changes,trends,forecast,vendorHint,canonical} from './insights.js'
 import {metricText} from './public/ops.js'
 import {catalog} from './catalog.js'
@@ -15,6 +16,8 @@ import {sample} from './sample.js'
 const demo=process.argv.includes('--demo')
 const config=demo?{}:JSON.parse(readFileSync('config.json','utf8').replace(/^\uFEFF/,''))
 validateReaders(config)
+if(config.audit!==undefined&&typeof config.audit!=='boolean')throw Error('audit must be boolean')
+if(config.omitUsers!==undefined&&typeof config.omitUsers!=='boolean')throw Error('omitUsers must be boolean')
 const tls=config.cert&&config.key
 const host=demo&&process.argv.includes('--container')?'0.0.0.0':config.bind||'127.0.0.1', port=config.port?? (demo?Number(process.argv[3]||8787):8443)
 const sources=config.sources||{}
@@ -36,12 +39,21 @@ db.exec('CREATE TABLE IF NOT EXISTS snapshots(id TEXT PRIMARY KEY, payload TEXT)
 db.exec('CREATE TABLE IF NOT EXISTS transitions(id TEXT, payload TEXT)')
 const bindings=changes(db),usage=trends(db)
 const frames=archive(db,config.frameLimit)
+const enrich=directory(readPrivate(config.directoryFile))
+const expected=readPrivate(config.baselineFile)
+const deviations=drift(expected,sources)
+const ops=operations(db,config.retentionDays)
 const now=()=>Math.floor(Date.now()/1000)
 const cache=new Map(db.prepare('SELECT * FROM snapshots').all().filter(s=>Object.hasOwn(sources,s.id)).map(s=>[s.id,JSON.parse(s.payload)]).filter(([id,s])=>sources[id].kind===s.kind))
 const collectors=new Map(Object.entries(sources).map(e=>['Bearer '+e[1].token,e]))
 let previous=new Map(),asking=false
+if(!demo){
+  ops.purge(now(),cache,previous)
+  if(config.omitUsers)for(const s of cache.values())for(const row of s.rows)row.user=''
+}
 const demoSwitch=now()-60
 function report(time=now(),replay=false,without=''){
+  if(!demo)ops.purge(time,cache,previous)
   const before=time<demoSwitch
   const current=demo?sample(time,before):Object.fromEntries(cache)
   const groups=new Map()
@@ -55,6 +67,7 @@ function report(time=now(),replay=false,without=''){
   }
   const rows=[]
   for(const [site,feeds] of groups)for(const row of build(feeds,time))rows.push({...row,site})
+  for(const row of rows)enrich(row)
   if(without){
     const affected=[]
     const key=r=>JSON.stringify([r.site,r.vrf,r.vlan,r.mac||[r.owner,r.adapterId],r.ip])
@@ -93,11 +106,12 @@ function report(time=now(),replay=false,without=''){
         const old=previous.get(k)
         if(!old||['state','preferred','user','location','host','leased','confidence','owner','link'].some(f=>old[f]!==r[f])) record.run(time,JSON.stringify(r))
       }
-      for(const [k,r] of previous) if(!next.has(k)) record.run(time,JSON.stringify({...r,state:'Removed',preferred:false}))
+      for(const [k,r] of previous) if(!next.has(k)) record.run(time,JSON.stringify({...r,state:'Removed',user:'',directoryId:undefined,preferred:false}))
       db.exec('DELETE FROM events WHERE rowid <= (SELECT max(rowid) FROM events)-10000; COMMIT')
       previous=next
     }catch(e){db.exec('ROLLBACK');throw e}
   }
+  const cases=replay?[]:ops.capture({rows,health,scopes,time})
   if(!demo&&cache.size)frames.save({time,rows,health,scopes})
   const events=demo?rows.map(r=>({...r,at:r.seen||time-200})):db.prepare('SELECT * FROM events ORDER BY rowid DESC LIMIT 500').all().map(e=>({...JSON.parse(e.payload),at:e.at}))
   const transitions=demo?before?[]:[{owner:'Fin-014',at:demoSwitch,from:{link:'Wi-Fi',ip:'10.20.4.101'},to:{link:'Ethernet',ip:'10.20.4.102'},target:'10.20.0.10'}]:
@@ -105,7 +119,7 @@ function report(time=now(),replay=false,without=''){
   const range=demo?{oldest:now()-3600,newest:now(),count:61}:frames.range()
   const activity=demo?[{at:time-90,site:'Default',owner:'Eng-023',kind:'Wi-Fi MAC changed',from:'02000000FF03',to:'020000000002',previous:time-110},
     {at:time-160,site:'Default',owner:'Fin-014',kind:'USB adapter moved',from:'Lab-012',to:'Fin-014',previous:time-400}]:bindings.list(time)
-  return {demo,time,health,rows,events,transitions,scopes,range,replay,activity,ai:!!config.model,certificate:!!config.clientCA}
+  return {demo,time,cases,deviations,baseline:!!expected,retentionDays:config.retentionDays,health,rows,events,transitions,scopes,range,replay,activity,ai:!!config.model,certificate:!!config.clientCA}
 }
 if(!demo)setInterval(()=>{try{report()}catch{console.error('Snapshot processing failed. Check database availability.')}},15000).unref()
 async function handle(req,res){
@@ -135,6 +149,21 @@ async function handle(req,res){
   }
   const auth=req.headers.authorization
   const role=demo?'viewer':reader(req,config)
+  if(config.audit){
+    const path=req.url.split('?')[0]
+    const route=['/metrics','/api/ready','/api/catalog','/api/status','/api/replay','/api/history','/api/trace','/api/impact','/api/ask','/api/snapshot'].includes(path)?path:'other'
+    const principal=role||((route==='/api/snapshot'&&collectors.has(auth))?'collector':'unknown')
+    const started=performance.now()
+    res.on('finish',()=>console.log(JSON.stringify({at:now(),route,principal,status:res.statusCode,ms:Math.round(performance.now()-started)})))
+  }
+  if(req.method==='GET'&&req.url==='/api/ready'){
+    if(!role)return send(401,'Reader required')
+    const time=now()
+    const feeds=Object.entries(sources)
+    const fresh=feeds.filter(([name,s])=>time-cache.get(name)?.at<=ttl[s.kind]).length
+    const ready=demo||feeds.length>0&&fresh===feeds.length
+    return send(ready?200:503,{ready,demo,time,fresh,total:feeds.length})
+  }
   if(config.clientCA&&req.url.startsWith('/api/')&&req.url!=='/api/snapshot'&&!role)return send(403,'A trusted reader certificate is required')
   if(req.method==='GET'&&req.url==='/api/catalog'){
     if(role!=='viewer')return send(401,'Viewer required')
@@ -174,6 +203,17 @@ async function handle(req,res){
     if(role!=='viewer') return send(401,'Viewer token required')
     return send(200,report())
   }
+  if(req.method==='GET'&&req.url.startsWith('/api/trace?')){
+    if(role!=='viewer')return send(401,'Viewer required')
+    const p=new URLSearchParams(req.url.split('?')[1]),at=Number(p.get('at'))
+    let ip
+    try{ip=canonical(p.get('ip'))}catch{return send(400,'Invalid IP')}
+    if(!ip||!Number.isSafeInteger(at)||at<=0||at>now())return send(400,'Specify IP and past Unix time')
+    const frame=demo&&at>=now()-3600?report(at,true):frames.read(at)
+    if(!frame)return send(200,{at,ip,gap:true,rows:[]})
+    const rows=frame.rows.filter(r=>r.ip===ip&&['site','vrf','vlan'].every(k=>!p.has(k)||String(r[k]??'')===p.get(k)))
+    return send(200,{at,ip,gap:false,sampled:frame.time,rows})
+  }
   if(req.method==='GET'&&req.url.startsWith('/api/replay?')){
     if(role!=='viewer')return send(401,'Viewer required')
     const at=Number(new URLSearchParams(req.url.split('?')[1]).get('at'))
@@ -208,6 +248,7 @@ async function handle(req,res){
       const body=JSON.parse(Buffer.concat(parts).toString().replace(/^\uFEFF/,''))
       if(s.kind==='agent'&&body.host?.toLowerCase()!==id.toLowerCase()) return send(403,'Agent hostname mismatch')
       const snapshot=normalize(s.kind,body,now())
+      if(config.omitUsers)for(const row of snapshot.rows)row.user=''
       const move=handoff(cache.get(id),snapshot)
       if(move)move.site=s.site||'Default'
       db.exec('BEGIN')
