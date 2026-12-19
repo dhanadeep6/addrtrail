@@ -29,12 +29,12 @@ function download(value,name){
 export function openWorkspace(dialog,source,load,site){
   const select=list=>(list||[]).filter(r=>!site||site===(r.site||'Default'))
   const data={...source}
-  for(const field of ['rows','events','transitions','activity','health','scopes'])data[field]=select(data[field])
+  for(const field of ['rows','events','transitions','activity','health','scopes','cases','deviations'])data[field]=select(data[field])
   const {rows,scopes}=data
   const events=timeline(data)
   const devices=group(rows,deviceKey)
   const q=s=>dialog.querySelector(s)
-  const sections=['Overview','Compare','Device passports','Incident timeline','Digital twin','Floor plan','Traffic','Lease planning','Private export','Plugin catalog']
+  const sections=['Overview','Compare','Device passports','Incident timeline','Digital twin','Floor plan','Traffic','Lease planning','Private export','Plugin catalog','IP investigation','Operational checks']
   dialog.innerHTML='<div class="studioHead"><div><strong>Network operations</strong><small>'+esc(site||'All sites')+' · '+(data.demo?'Demo · ':'')+'Snapshot '+esc(date(data.time))+'</small></div><button id="exitStudio">Close</button></div>'+
     '<div class="studioBody"><aside>'+sections.map((s,i)=>'<button data-page="'+i+'">'+s+'</button>').join('')+'</aside><div class="pane"></div></div>'
   const pane=q('.pane')
@@ -47,9 +47,40 @@ export function openWorkspace(dialog,source,load,site){
     clean()
     for(const button of dialog.querySelectorAll('aside button'))button.classList.toggle('chosen',button.dataset.page===String(n))
     pane.scrollTop=0
-    ;[overview,diff,passport,incidents,twin,floor,bandwidth,leases,privacy,plugins][n]()
+    ;[overview,diff,passport,incidents,twin,floor,bandwidth,leases,privacy,plugins,trace,controls][n]()
   }
   q('aside').onclick=e=>{if(e.target.dataset.page)open(Number(e.target.dataset.page))}
+  function trace(){
+    pane.innerHTML=heading('IP investigation','Find the latest sample in the 90 seconds before your selected time. Check the actual observation time and segment before attributing an address.')+
+      '<form class="bar" id="traceForm"><label>IP address <input required id="address" value="'+esc(rows[0]?.ip)+'"></label><label>Local time <input required type="datetime-local" step="1" id="asOf" value="'+clock(data.time)+'"></label><button class="primary">Find evidence</button></form><div id="proof"></div>'
+    q('#traceForm').onsubmit=async e=>{
+      e.preventDefault()
+      const target=q('#proof'),params=new URLSearchParams({ip:q('#address').value.trim(),at:Math.floor(new Date(q('#asOf').value)/1000)})
+      if(site)params.set('site',site)
+      const button=e.target.querySelector('button')
+      button.disabled=true
+      target.textContent='Checking archive…'
+      try{
+        const result=await load('/api/trace?'+params)
+        if(result.gap){target.innerHTML=empty('Evidence gap. No recent sample was saved for this time.');return}
+        target.innerHTML=line('Sample time',date(result.sampled)+' · '+(result.at-result.sampled)+' seconds before request')+
+          (result.rows.length?result.rows.map(r=>'<h3>'+esc(network(r)+' · '+r.ip+' · '+who(r))+'</h3>'+
+          line(r.state+' · '+r.confidence,r.reason)+line('Reported user',r.user||'Unavailable')+
+          line('Directory reference',r.directoryId||'No match recorded')+
+          table(['Source','Time','Evidence'],r.reports.map(v=>[v.source,date(v.seen),v.detail]))).join(''):empty('No matching address in this sample.'))
+      }catch{target.textContent='Lookup failed. Check the address, time and server connection.'}
+      finally{button.disabled=false}
+    }
+  }
+  function controls(){
+    pane.innerHTML=heading('Operational checks','First evidence is saved when a condition appears. Cleared conditions remain in the log. Times refer to server detection.')+
+      (data.replay?empty('Return to live mode to check the current policy and log.'):
+      line('Retention',data.retentionDays?data.retentionDays+' days maximum for stored samples and events':'Count limits apply. No time limit configured for all records.')+
+      '<h3>Collector configuration drift</h3>'+
+      (!data.baseline?empty('Create a reviewed source baseline with npm run baseline and configure baselineFile.'):
+      data.deviations.length?table(['Source','Site','Change','Fields'],data.deviations.map(d=>[d.name,d.site,d.change,d.fields.join(', ')])):empty('No differences against the source baseline.'))+
+      '<h3>Captured incidents</h3>'+table(['First detected','Site','Condition','Subject','Evidence'],data.cases.map(c=>[date(c.at),c.site,c.kind,c.subject,c.evidence.join(' / ')])))
+  }
   function overview(){
     const h=health(data),stats=coverage(rows),issues=findings(data)
     const areas=Array.from(group(rows,networkKey).values()).map(items=>({label:network(items[0]),...coverage(items)})).sort((a,b)=>a.percent-b.percent)
@@ -124,7 +155,7 @@ export function openWorkspace(dialog,source,load,site){
       const selected=Array.from(pane.querySelectorAll('input:checked'),e=>list[e.value].key)
       const result=scenario(data,selected)
       q('#impactPreview').innerHTML='<div class="stats">'+card('Affected addresses',result.rows.length)+card('Affected devices',result.devices)+card('Other paths observed',result.alternate)+card('No other path known',result.devices-result.alternate)+'</div>'+
-        table(['Device','IP','Link','Location'],result.rows.map(r=>[who(r),r.ip,r.link,r.location]))
+        card('Reported users',new Set(result.rows.map(r=>r.user?.toLowerCase()).filter(Boolean)).size)+table(['Device','Reported user','IP','Link','Location'],result.rows.map(r=>[who(r),r.user,r.ip,r.link,r.location]))
     }
     if(!list.length){q('#impactPreview').innerHTML=empty('Supply location or path metadata to model dependencies.');return}
     q('.choices').onchange=run
