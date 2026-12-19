@@ -3,7 +3,7 @@
 [![Test](https://github.com/dhanadeep6/leasewatch/actions/workflows/test.yml/badge.svg)](https://github.com/dhanadeep6/leasewatch/actions/workflows/test.yml)
 [MIT license](LICENSE) · [Collector setup](docs/operations.md) · [Security](SECURITY.md)
 
-**Which IP is this laptop using now?** Leasewatch combines Windows DHCP leases, switch ports, wireless sessions and optional Windows agent reports in a self-hosted IPv4 dashboard. It never changes a lease.
+**Which IP is this laptop using now?** Leasewatch combines Windows DHCP leases, switch ports, wireless sessions and optional Windows agent reports in a self-hosted IPv4 and IPv6 dashboard. It never changes a lease.
 
 | Example laptop | DHCP record | Endpoint evidence | Result |
 | --- | --- | --- | --- |
@@ -49,6 +49,12 @@ Open [localhost:8443](http://127.0.0.1:8443) on the server. Copy the viewer toke
 
 Follow the [setup guide](docs/operations.md) for Windows DHCP, multi-site monitoring, Docker with TLS, agent installation and network profiles. The dashboard refreshes every 10 seconds. Windows address changes trigger a report with periodic polling as a fallback.
 
+## New in the v0.4 pilot
+
+**Simulate outage** compares the current evidence with a selected source type excluded. Check which user identities, routes and locations would disappear without stopping any collectors. Try it with Windows agents, then open **Investigate** and search for VPN sessions or IPv6 addresses.
+
+[Dual-stack setup, branch collectors, client certificates and release limits](docs/roadmap.md)
+
 ## What you can investigate
 
 - **Addresses** shows the IP, MAC, reported user, adapter state and supporting sources. Conflicts suppress user attribution.
@@ -67,6 +73,7 @@ This is pilot software. Built-in profiles cover simple HTTPS JSON responses, fre
 npm test
 pwsh -File tests/collectors.ps1
 npm run benchmark
+npm run pilot-load
 ~~~
 
-The benchmark measures 10,000 synthetic lease and switch matches in memory. It does not establish production capacity or detection latency. See [contributing](CONTRIBUTING.md) for test and fixture guidelines.
+The benchmark measures 10,000 synthetic lease and switch matches in memory. The pilot-load script also tests local HTTP ingestion, SQLite storage and replay. It does not establish production capacity or detection latency. See [contributing](CONTRIBUTING.md) for test and fixture guidelines.

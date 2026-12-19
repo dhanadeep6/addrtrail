@@ -28,7 +28,7 @@ test('invalid IP or timestamp rejected',()=>{
   assert.throws(()=>source('wifi',{...a,ip:'bad'}))
   assert.throws(()=>source('switch',{...a,seen:500}))
 })
-test('demo',()=>assert.equal(build(Object.values(sample(100)),100).length,9))
+test('demo',()=>assert.equal(build(Object.values(sample(100)),100).length,12))
 test('expired DHCP is labelled as historical',()=>assert.deepEqual(build([lease],401)[0].sources,['old']))
 test('different reported users withheld',()=>{
   const r=build([agent,source('switch',{...b,user:'B'})],100)[0]

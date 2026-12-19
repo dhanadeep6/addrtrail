@@ -41,6 +41,10 @@ test('collector authentication, replacement, history and separation from viewer'
       assert.equal(res.status,200)
     }
     const history=(await (await call(cfg.viewer)).json()).transitions
+    const impact=key=>fetch('http://127.0.0.1:'+cfg.port+'/api/impact?without=agent',{headers:{authorization:'Bearer '+key}})
+    assert.equal((await impact(cfg.monitor)).status,401)
+    assert.equal((await (await impact(cfg.viewer)).json()).affected[0].lostRoute,true)
+    assert.equal((await (await call(cfg.viewer)).json()).rows[0].preferred,true)
     assert.equal(history[0].from.ip,'10.0.0.1')
     assert.equal(history[0].to.ip,'10.0.0.2')
     const limited=await (await call(cfg.monitor)).json()

@@ -23,7 +23,7 @@ Frames are gzip-compressed inside SQLite. The default limit of 1,440 frames cove
 
 Filter Addresses by evidence strength. Devices groups adapters only within a site and a uniquely reporting agent. A laptop without an agent can appear once per MAC. Topology uses reported locations. It cannot infer uplinks or physical cabling. A MAC-only location cannot establish current IP usage. Each topology page contains up to 50 address records.
 
-Scopes consumes optional DHCP snapshot statistics in an array named scopes, for example [{"id":"192.0.2.0","used":91,"free":9}]. The collector uses Get-DhcpServerv4ScopeStatistics. A fresh scope warns at 90% of used plus free. This calculation is a current utilization indicator, not an exhaustion forecast. Zero-capacity and stale entries do not trigger warnings. Keep redundant servers separate when reviewing their scope totals.
+Scopes consumes optional DHCP snapshot statistics in an array named scopes, for example [{"id":"192.0.2.0","used":91,"free":9}]. The collector uses Get-DhcpServerv4ScopeStatistics. A fresh scope warns at 90% of used plus free. The current percentage is separate from the v0.4 trend forecast. Zero-capacity and stale entries do not trigger warnings. Keep redundant servers separate when reviewing their scope totals.
 
 **Export CSV** saves all matching rows from the selected view. Snapshot exports reflect the displayed sample. History and Handoffs use the latest 500 available changes each. CSV cells with common spreadsheet formula prefixes are escaped. Protect exported identities and avoid sharing production files in public issues.
 

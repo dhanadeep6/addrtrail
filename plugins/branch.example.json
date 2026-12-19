@@ -1,0 +1,21 @@
+{
+  "server": "https://leasewatch.example.org:8443",
+  "jobs": [
+    {
+      "name": "East Wi-Fi",
+      "plugin": "plugins/wireless.json",
+      "url": "https://wifi.example.org/clients",
+      "sourceEnv": "EAST_WIFI_SOURCE",
+      "apiEnv": "EAST_WIFI_API",
+      "interval": 30
+    },
+    {
+      "name": "East switch",
+      "plugin": "plugins/ports.json",
+      "url": "https://switch.example.org/ports",
+      "sourceEnv": "EAST_SWITCH_SOURCE",
+      "apiEnv": "EAST_SWITCH_API",
+      "interval": 60
+    }
+  ]
+}

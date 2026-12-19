@@ -19,6 +19,8 @@ jobs:
       - run: node --check wizard-ui.js
       - run: node scripts/plugin.js plugins/wireless.json preview plugins/example.json
       - run: node scripts/benchmark.js
+      - run: node scripts/pilot-load.js
+      - run: node --check scripts/branch.js
       - shell: pwsh
         run: ./tests/collectors.ps1
   container:

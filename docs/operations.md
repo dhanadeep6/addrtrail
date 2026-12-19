@@ -9,7 +9,7 @@ node configure.js dhcp:HQ switch:Floor2 wifi:Campus agent:FIN-014
 2. Restrict config.json and data/ to the service account and administrators. The viewer token reads all records. Each source token can replace that source's data. Store tokens in a protected credential store. Never distribute the server config to laptops.
 3. For local testing the default is http://127.0.0.1:8443. For LAN use, set bind to the server's LAN IP, cert to the trusted certificate chain PEM path and key to its private key PEM path in config.json. Use forward slashes in paths. Restrict inbound TCP 8443 to authorized devices. Use a DNS name matching the certificate.
 4. Run `node server.js`. Open the server URL and enter the viewer token. Restart after config edits. SQLite keeps the latest snapshots and 10,000 change records. The UI shows the latest 500. Removed sources may remain in stored snapshots and history. Plan retention and secure backups accordingly.
-5. Run each collector in a separate PowerShell process with its own LEASEWATCH_TOKEN supplied via the process environment. Use a trusted internal IPv4 destination for Target, such as the dashboard IP. Replace the sample values below. Use -Preview to inspect one report without submitting it or -Once to submit once.
+5. Run each collector in a separate PowerShell process with its own LEASEWATCH_TOKEN supplied via the process environment. Use a trusted internal IPv4 or IPv6 destination for Target, such as the dashboard IP. Replace the sample values below. Use -Preview to inspect one report without submitting it or -Once to submit once.
 
 ~~~powershell
 # On a management host with the DHCP Server PowerShell module and read access
@@ -41,15 +41,15 @@ Copy a profile per switch, controller or export. Register its kind as switch or 
 
 ## Validate a handoff
 
-Check Sources for fresh feeds. Connect Wi-Fi and verify the IP and MAC against ipconfig. Plug in Ethernet. If Wi-Fi goes down, the next agent report should mark the old lease disconnected. A controller still reporting that IP may cause a temporary conflict. If both adapters remain up, both may be observed. Preferred means Windows selected that physical interface for Target, not all traffic. VPN routes and virtual adapters may have no preferred physical row. Stop the agent and wait over 90 seconds. Agent-only observations should become unconfirmed if DHCP still lists them, or disappear otherwise. Network evidence expires after 180 seconds and DHCP is labelled stale after 300 seconds.
+Check Sources for fresh feeds. Connect Wi-Fi and verify the IP and MAC against ipconfig. Plug in Ethernet. If Wi-Fi goes down, the next agent report should mark the old lease disconnected. A controller still reporting that IP may cause a temporary conflict. If both adapters remain up, both may be observed. Preferred means Windows selected that interface for Target, not all traffic. VPN routes and virtual adapters may have no preferred physical row. Stop the agent and wait over 90 seconds. Agent-only observations should become unconfirmed if DHCP still lists them, or disappear otherwise. Network evidence expires after 180 seconds and DHCP is labelled stale after 300 seconds.
 
-Assign a separate site to each overlapping address space. Matching uses MAC and IPv4, not hostname. DHCP client IDs that are not 6-byte MACs are skipped. Randomized MACs and docks can affect correlation. The console username may be blank or differ from an RDP or network identity. Reports are collector assertions, not proof of a person's identity or packet flow. Check conflicting records against the device before acting. Never release leases based on dashboard state.
+Assign a separate site to each overlapping address space. Matching uses MAC, address and network segment. Agent-only adapters without a MAC use the enrolled host and interface ID. DHCP client IDs that are not 6-byte MACs are skipped. Randomized MACs and docks can affect correlation. The console username may be blank or differ from an RDP or network identity. Reports are collector assertions, not proof of a person's identity or packet flow. Check conflicting records against the device before acting. Never release leases based on dashboard state.
 
 ## Investigating route changes
 
 Select a linked IP address to inspect the source timestamps, reason for the status and other MACs reported by the same enrolled agent. Device grouping is based on the source token and enrolled computer name. Do not share tokens. Conflicting agent claims suppress attribution.
 
-The agent listens for Windows address changes and waits 1.2 seconds for them to settle before reporting. Periodic polling covers missed events and metric-only changes. Handoffs are recorded at ingestion when consecutive reports within 90 seconds for the same destination select different physical adapters. Intermediate reports with no route, VPN transitions and a sleeping device can leave gaps. The ledger records agent claims independently of network confirmation. It keeps 10,000 transitions and displays the latest 500.
+The agent listens for Windows address changes and waits 1.2 seconds for them to settle before reporting. Periodic polling covers missed events and metric-only changes. Handoffs are recorded at ingestion when consecutive reports within 90 seconds for the same destination select different adapters. Intermediate reports with no route, VPN transitions and a sleeping device can leave gaps. The ledger records agent claims independently of network confirmation. It keeps 10,000 transitions and displays the latest 500.
 
 
 ## Multiple sites and roles
@@ -81,7 +81,7 @@ This creates a startup task running as SYSTEM. The script and token are stored i
 
 ## Optional network feeds
 
-- **SNMPv3** uses the local Net-SNMP snmpwalk command with authPriv credentials supplied by your protected Net-SNMP configuration. Copy collectors/bridge.json, set the managed switch name and allowlist its edge bridge port numbers. Run the Network collector using that profile and a switch token. Only the standard BRIDGE-MIB dot1dTpFdbPort table is read. Learned MACs may linger. Bridge numbers can differ from interface indices. VLAN contexts and Q-BRIDGE-MIB need equipment-specific profiles. See [RFC 4188](https://www.rfc-editor.org/rfc/rfc4188) and [Net-SNMP configuration](https://www.net-snmp.org/wiki/index.php/FAQ%3AApplications_11).
+- **SNMPv3** uses the local Net-SNMP snmpwalk command with authPriv credentials supplied by your protected Net-SNMP configuration. Copy collectors/bridge.json, set the managed switch name and allowlist its edge bridge port numbers. Run the Network collector using that profile and a switch token. The collector reads the BRIDGE-MIB dot1dTpFdbPort table and optionally sysDescr for platform suggestions. Learned MACs may linger. Bridge numbers can differ from interface indices. VLAN contexts and Q-BRIDGE-MIB need equipment-specific profiles. See [RFC 4188](https://www.rfc-editor.org/rfc/rfc4188) and [Net-SNMP configuration](https://www.net-snmp.org/wiki/index.php/FAQ%3AApplications_11).
 - **RADIUS** uses an active-session CSV export from your accounting server. Register a radius source, copy collectors/radius.json and point csv at a protected file. Map Active, Calling-Station-Id, User-Name, Framed-IP-Address, NAS-Identifier, Last-Update (Unix seconds) and Medium. Export one latest row per session, remove stopped sessions and refresh interim updates within 180 seconds. This is not a UDP RADIUS listener.
 - **Active Directory** optionally add directoryServer with a domain controller name to a Network profile mapping user to a domain SAM account name. Requires the ActiveDirectory module and read access. It resolves enabled accounts to UPNs. Lookup errors abort that snapshot. Consistent user naming across feeds is important because mismatched identities can cause conflicts. Directory lookup does not verify a console session.
 
@@ -93,7 +93,7 @@ Run from the server project directory with config.json or supply LEASEWATCH_VIEW
 node scripts/investigate.js history 10.20.4.102 2026-12-19T10:00:00Z Default
 ~~~
 
-For optional summaries, run [Ollama](https://docs.ollama.com/quickstart) locally with a downloaded local model of at most 30 billion parameters. Set OLLAMA_MODEL to the local model name. The CLI does not install or check model size. Use a local-only model. The CLI sends aggregate counts and your question to the loopback chat API. Do not put sensitive data in prompts. The model cannot change leases or decide attribution.
+For optional summaries, run [Ollama](https://docs.ollama.com/quickstart) locally with a downloaded local model of at most 30 billion parameters. Set OLLAMA_MODEL to the local model name. The CLI requires local metadata reporting a parameter count of 30 billion or less. Use a local-only model. The CLI sends aggregate counts and your question to the loopback chat API. Do not put sensitive data in prompts. The model cannot change leases or decide attribution.
 
 ~~~sh
 node scripts/investigate.js ask "Explain the number of unconfirmed addresses" --demo

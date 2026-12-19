@@ -15,27 +15,54 @@ if (!$Token -and !$Preview -and $Mode -eq 'Agent' -and (Test-Path (Join-Path $PS
     $Token=(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'agent.token') -Raw).Trim()
 }
 if (!$Preview -and !$Token) { throw 'Set LEASEWATCH_TOKEN' }
-if ($Mode -eq 'Agent' -and !$Target) { throw 'Set Target to an internal IPv4 destination' }
+if ($Mode -eq 'Agent' -and !$Target) { throw 'Set Target to an internal IP destination' }
 
 function Get-EndpointSnapshot {
     $best = $null
     try { $best = Find-NetRoute -RemoteIPAddress $Target | Where-Object { $_.IPAddress } | Select-Object -First 1 }
     catch { Write-Warning 'Route unavailable' }
-    $addresses = @(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.AddressState -eq 'Preferred' })
-    $rows = foreach ($adapter in Get-NetAdapter -Physical) {
-        $mac=$adapter.MacAddress
-        if (!$mac) { continue }
+    $addresses = @(Get-NetIPAddress | Where-Object {
+        $_.AddressState -eq 'Preferred' -and $_.IPAddress -notmatch '^(127\.|169\.254\.|fe[89ab][0-9a-f]:|::1$|::$|0\.0\.0\.0$)'
+    })
+    $adapters=@(Get-NetAdapter)
+    $vpnNames=@()
+    if (Get-Command Get-VpnConnection -ErrorAction SilentlyContinue) {
+        foreach ($globalProfile in @($true,$false)) {
+            try {
+                $vpnNames+=@(Get-VpnConnection -AllUserConnection:$globalProfile | Where-Object ConnectionStatus -eq 'Connected' | Select-Object -ExpandProperty Name)
+            } catch { Write-Verbose 'Unable to read VPN profiles' }
+        }
+    }
+    $rows = foreach ($adapter in $adapters) {
+        $mac=[string]$adapter.MacAddress
+        if ($mac -notmatch '^([a-f0-9]{2}[-:]){5}[a-f0-9]{2}$' -or $mac -eq '00-00-00-00-00-00') { $mac='' }
+        $id=[string]$adapter.InterfaceGuid
+        if (!$id) { $id='if-'+$adapter.ifIndex }
+        $description=[string]$adapter.InterfaceDescription
+        $category=''
         $link = switch ([int]$adapter.NdisPhysicalMedium) {
             9 {'Wi-Fi'} 1 {'Wi-Fi'} 14 {'Ethernet'} default {$adapter.Name}
         }
+        if ($adapter.Name -in $vpnNames -or $description -match 'WireGuard|AnyConnect|OpenVPN|GlobalProtect|VPN Adapter') {
+            $link='VPN'; $category='VPN'
+        } elseif ($link -ne 'Wi-Fi' -and ($adapter.PnPDeviceID -like 'USB\*' -or $description -match 'USB.*(Ethernet|GbE|LAN)|Dock.*Ethernet')) {
+            $category='USB Ethernet'
+        } elseif ($description -match 'Hyper-V|VMware|VirtualBox|VirtIO|vEthernet') {
+            $category='Virtual'
+        }
         if ($adapter.Status -in 'Disconnected','Disabled','Not Present') {
-            @{mac=$mac;link=$link;up=$false}
+            @{mac=$mac;link=$link;up=$false;adapterId=$id;description=$description;category=$category}
         } elseif ($adapter.Status -eq 'Up') {
             foreach ($addr in $addresses) {
-                if ($addr.InterfaceIndex -eq $adapter.ifIndex -and $addr.IPAddress -notlike '169.254.*') {
-                    @{mac=$mac;link=$link;up=$true;ip=$addr.IPAddress;preferred=($addr.IPAddress -eq $best.IPAddress -and $addr.InterfaceIndex -eq $best.InterfaceIndex)}
+                if ($addr.InterfaceIndex -eq $adapter.ifIndex) {
+                    @{mac=$mac;adapterId=$id;description=$description;category=$category;link=$link;up=$true;ip=$addr.IPAddress;preferred=($addr.IPAddress -eq $best.IPAddress -and $addr.InterfaceIndex -eq $best.InterfaceIndex)}
                 }
             }
+        }
+    }
+    foreach ($addr in $addresses) {
+        if ($addr.InterfaceAlias -in $vpnNames -and $addr.InterfaceIndex -notin $adapters.ifIndex) {
+            $rows=@($rows)+@(@{adapterId='VPN-'+$addr.InterfaceAlias;category='VPN';link='VPN';up=$true;ip=$addr.IPAddress;preferred=($addr.IPAddress -eq $best.IPAddress -and $addr.InterfaceIndex -eq $best.InterfaceIndex)})
         }
     }
     @{target=$Target;host=$env:COMPUTERNAME;user=(Get-CimInstance Win32_ComputerSystem).UserName;rows=@($rows)}
@@ -69,7 +96,14 @@ function Get-NetworkSnapshot {
     $stamp=[DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
     if ($cfg.bridge) {
         . (Join-Path $PSScriptRoot 'Bridge.ps1')
-        return @{rows=@(Get-BridgeRows $cfg)}
+        $bridgeRows=@(Get-BridgeRows $cfg)
+        $platform=''
+        if (Get-Command snmpget -ErrorAction SilentlyContinue) {
+            $info=& snmpget -v3 -l authPriv -Oqv -t 3 -r 1 $cfg.bridge .1.3.6.1.2.1.1.1.0
+            if ($LASTEXITCODE -eq 0) { $platform=([string]$info -replace '[\r\n]',' ') }
+        }
+        if ($platform.Length -gt 255) { $platform=$platform.Substring(0,255) }
+        return @{rows=$bridgeRows;platform=$platform}
     }
     if ($cfg.csv) {
         $stamp=([DateTimeOffset](Get-Item -LiteralPath $cfg.csv).LastWriteTimeUtc).ToUnixTimeSeconds()

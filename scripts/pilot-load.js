@@ -1,0 +1,40 @@
+import {spawn,execFileSync} from 'node:child_process'
+import {once} from 'node:events'
+import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {resolve,join} from 'node:path'
+import assert from 'node:assert/strict'
+
+// A fixed local workload with simulated leases. No external URL or credentials.
+const cwd=mkdtempSync(join(tmpdir(),'leasewatch-pilot-'))
+let server
+try{
+  execFileSync(process.execPath,[resolve('configure.js'),'dhcp:HQ','switch:SW'],{cwd})
+  const config=JSON.parse(readFileSync(join(cwd,'config.json')))
+  config.port=0
+  writeFileSync(join(cwd,'config.json'),JSON.stringify(config))
+  server=spawn(process.execPath,[resolve('server.js')],{cwd})
+  const [line]=await once(server.stdout,'data',{signal:AbortSignal.timeout(10000)})
+  const base=String(line).trim().split(' ').at(-1)
+  assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/)
+  const rows=Array.from({length:10000},(_,i)=>({ip:'10.0.'+Math.floor(i/250)+'.'+(i%250+1),mac:'02'+i.toString(16).padStart(10,'0'),host:'demo-'+i,vlan:30}))
+  async function call(path,token,body){
+    const start=performance.now()
+    const res=await fetch(base+path,{method:body?'POST':'GET',headers:{authorization:'Bearer '+token},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(30000)})
+    assert.equal(res.status,200)
+    const result=await res.json()
+    console.log(path,Math.round(performance.now()-start),'ms')
+    return result
+  }
+  for(const src of Object.values(config.sources))assert.equal((await call('/api/snapshot',src.token,{rows})).accepted,10000)
+  const report=await call('/api/status',config.viewer)
+  assert.equal(report.rows.length,10000)
+  assert.ok(report.rows.every(r=>r.state==='Observed'&&r.leased))
+  await call('/api/status',config.viewer)
+  const replay=await call('/api/replay?at='+report.time,config.viewer)
+  assert.equal(replay.rows.length,10000)
+  console.log('Validated 10,000 synthetic lease and switch pairs with SQLite and local HTTP.')
+}finally{
+  if(server&&server.exitCode===null){const done=once(server,'exit');server.kill();await done}
+  rmSync(cwd,{recursive:true,force:true})
+}

@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][uri]$Server,[Parameter(Mandatory)][ipaddress]$Target)
 $ErrorActionPreference='Stop'
-if ($Server.Scheme -ne 'https' -or $Server.UserInfo -or $Server.Query -or $Server.Fragment -or $Server.AbsolutePath -ne '/' -or $Target.AddressFamily -ne 'InterNetwork') { throw 'Enter an HTTPS server origin and IPv4 route destination' }
+if ($Server.Scheme -ne 'https' -or $Server.UserInfo -or $Server.Query -or $Server.Fragment -or $Server.AbsolutePath -ne '/' -or $Target.ToString().Contains('%')) { throw 'Enter an HTTPS server origin and unscoped IP destination' }
 if ($env:LEASEWATCH_TOKEN -notmatch '^[a-fA-F0-9]{64}$') { throw 'Supply the per-machine agent token in LEASEWATCH_TOKEN' }
 $dir=Join-Path $env:ProgramFiles 'Leasewatch'
 if (Test-Path -LiteralPath $dir) { throw 'Existing installation. Review it before reinstalling.' }

@@ -1,6 +1,6 @@
 {
   "name": "leasewatch",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -12,6 +12,7 @@
     "wizard": "node wizard.js",
     "setup": "node configure.js",
     "test": "node --test tests/*.test.js",
+    "pilot-load": "node scripts/pilot-load.js",
     "benchmark": "node scripts/benchmark.js"
   },
   "engines": {

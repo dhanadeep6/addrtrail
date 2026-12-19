@@ -13,6 +13,6 @@ function Get-BridgeRows($ProfileData) {
         if ($port -notin $ProfileData.edgePorts) { continue }
         $octets=[byte[]]($parts[0] -split '\.')
         if ($octets.Count -ne 6) { throw 'Invalid bridge MAC' }
-        @{mac=[BitConverter]::ToString($octets);location="$device / bridge port $port"}
+        @{mac=[BitConverter]::ToString($octets);switchName=$device;location="Bridge port $port"}
     }
 }
