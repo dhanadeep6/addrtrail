@@ -122,7 +122,11 @@ async function refresh(at){
   finally{busy=false}
 }
 $('form').onsubmit=e=>{e.preventDefault();token=$('form input').value;$('form input').value='';refresh()}
-$('#logout').onclick=()=>location.reload()
+fetch('/api/login').then(r=>r.json()).then(v=>{$('#sso').hidden=!v.enabled}).catch(()=>{})
+$('#logout').onclick=async()=>{
+  if(!$('#sso').hidden)await fetch('/auth/logout',{method:'POST'})
+  location.reload()
+}
 tabs.forEach((t,i)=>t.onclick=()=>{view=i;page=0;$('#search').value=$('#family').value=$('#segment').value=$('#confidence').value=$('#status').value='';render()})
 $('#refresh').onclick=()=>refresh()
 $('#clock').onclick=()=>{

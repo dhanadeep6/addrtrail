@@ -1,0 +1,9 @@
+{
+  "name": "addrtrail-integrations",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "openid-client": "6.9.1",
+    "pg": "8.23.1"
+  }
+}

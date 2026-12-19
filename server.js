@@ -20,6 +20,8 @@ validateReaders(config)
 if(config.audit!==undefined&&typeof config.audit!=='boolean')throw Error('audit must be boolean')
 if(config.omitUsers!==undefined&&typeof config.omitUsers!=='boolean')throw Error('omitUsers must be boolean')
 const tls=config.cert&&config.key
+if(config.oidc&&(!tls||config.clientCA))throw Error('OIDC requires TLS and no reader certificate mode')
+const sso=config.oidc?await (await import('./integrations/login.js')).login(config.oidc):null
 const host=demo&&process.argv.includes('--container')?'0.0.0.0':config.bind||'127.0.0.1', port=config.port?? (demo?Number(process.argv[3]||8787):8443)
 const sources=config.sources||{}
 for(const source of Object.values(sources)){
@@ -150,10 +152,13 @@ async function handle(req,res){
     res.setHeader('Content-Type',{'/':'text/html','/explore.js':'text/javascript','/app.js':'text/javascript','/style.css':'text/css'}[req.url]+'; charset=utf-8')
     return res.end(readFileSync('public/'+file[req.url]))
   }
+  if(sso&&req.url.startsWith('/auth/'))return sso.handle(req,res)
+  if(req.url==='/api/login')return send(200,{enabled:!!sso})
   const auth=req.headers.authorization
-  const limited=config.siteReaders?.find(entry=>auth==='Bearer '+entry.token)
+  const account=sso?.account(req)
+  const limited=account?(account.sites?account:null):config.siteReaders?.find(entry=>auth==='Bearer '+entry.token)
   const sites=limited?new Set(limited.sites):null
-  const role=demo||limited?'viewer':reader(req,config)
+  const role=demo||limited?'viewer':account?.role||reader(req,config)
   if(config.audit){
     const path=req.url.split('?')[0]
     const route=['/metrics','/api/ready','/api/catalog','/api/status','/api/replay','/api/history','/api/trace','/api/impact','/api/ask','/api/snapshot'].includes(path)?path:'other'
@@ -183,6 +188,7 @@ async function handle(req,res){
   }
   if(!demo&&req.method==='POST'&&req.url==='/api/ask'){
     if(role!=='viewer'||!config.model||req.headers['x-leasewatch']!=='ask')return send(403,'Disabled')
+    if(account&&req.headers.origin!==config.oidc.origin)return send(403,'Origin required')
     if(asking)return send(429,'Busy')
     asking=true
     try{
