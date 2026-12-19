@@ -1,17 +1,18 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leasewatch</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Leasewatch</title><link rel="stylesheet" href="/style.css"><script defer src="/explore.js"></script><script defer src="/app.js"></script></head>
 <body>
 <header><div class="wrap"><strong><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#54e1b8"/><path d="M4 19h7l4-10 6 18 4-12 2 4h5" fill="none" stroke="#102336" stroke-width="2.6"/></svg>Leasewatch</strong>
-<nav><button>Addresses</button><button>History</button><button>Sources</button><button>Handoffs</button><button>Connections</button></nav><span id="mode"></span></div></header>
+<nav><button>Addresses</button><button>History</button><button>Sources</button><button>Handoffs</button><button>Topology</button><button>Devices</button><button>Scopes</button></nav><span id="mode"></span></div></header>
 <main class="wrap">
 <form hidden><h2>Open network dashboard</h2><input type="password" required placeholder="Viewer token" aria-label="Viewer token"><button>Sign in</button></form>
 <p id="notice" role="alert"></p>
 <section hidden>
-<div class="title"><h1>IP addresses</h1><span id="sync"></span><button id="refresh">↻ Refresh</button><button id="logout">Sign out</button></div>
+<div class="title"><h1>IP addresses</h1><span id="sync"></span><button id="clock">Time machine</button><button id="refresh">↻ Refresh</button><button id="logout">Sign out</button></div>
+<div hidden id="replay"><label>Local date and time <input type="datetime-local" step="1" id="moment"></label><button id="travel" class="primary">View snapshot</button><button id="live">Back to live</button><span id="range"></span><b role="status" id="gap"></b></div>
 <div id="metrics"></div>
 <div id="alerts" role="status"></div><div id="focus"></div><article>
-<div class="tools"><select id="site" aria-label="Site"><option value="">All sites</option></select><input id="search" type="search" aria-label="Search" placeholder="Search IP, user, hostname or MAC"><select id="status" aria-label="Status"><option value="">All statuses</option><option>Observed</option><option>Disconnected</option><option>Unconfirmed</option><option>MAC only</option><option>Conflict</option><option>Removed</option></select><span id="total"></span></div>
-<div class="scroll"><table><thead></thead><tbody></tbody></table></div>
+<div class="tools"><select id="site" aria-label="Site"><option value="">All sites</option></select><input id="search" type="search" aria-label="Search" placeholder="Search IP, user, hostname or MAC"><select id="status" aria-label="Status"><option value="">All statuses</option><option>Observed</option><option>Disconnected</option><option>Unconfirmed</option><option>MAC only</option><option>Conflict</option><option>Removed</option></select><select id="confidence" aria-label="Evidence strength"><option value="">All evidence</option><option>Corroborated</option><option>Single feed</option><option>Disputed</option><option>Unverified</option></select><span id="total"></span><button id="export">Export CSV</button></div>
+<div id="tree" hidden></div><div class="scroll"><table><thead></thead><tbody></tbody></table></div>
 <footer><span id="page"></span><button id="back">Previous</button><button id="next">Next</button></footer>
 </article>
 <p id="help"></p>

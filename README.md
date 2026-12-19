@@ -32,7 +32,11 @@ Choose **one** launch method and open [localhost:8787](http://127.0.0.1:8787). S
 
 No npm install, AI model or cloud account is required. If port 8787 is busy, use **node server.js --demo 8788** or set DEMO_PORT for Compose.
 
-## Start a private pilot
+## Guided local setup
+
+Run **npm run wizard** and open the one-time local link printed by the terminal. Choose the site, add the collectors you have and save. Start the dashboard with **npm start**. The wizard adds sources without replacing existing names or displaying tokens. Close the terminal with Ctrl+C to cancel. See the [v0.3 feature guide](docs/explore.md) for replay, plugins and backup.
+
+## Start a private pilot from the command line
 
 Use Node.js 24. Replace the sample names and omit collectors you do not have.
 
@@ -48,7 +52,9 @@ Follow the [setup guide](docs/operations.md) for Windows DHCP, multi-site monito
 ## What you can investigate
 
 - **Addresses** shows the IP, MAC, reported user, adapter state and supporting sources. Conflicts suppress user attribution.
-- **Connections** groups reported attachment points by site and location. Click an address for evidence.
+- **Topology** shows expandable groups of endpoints by site and reported attachment point. Click an address for evidence.
+- **Devices** groups adapters by enrolled agent or MAC. **Scopes** shows usage and free capacity from Windows DHCP statistics.
+- **Time machine** replays saved samples across all tabs. Export filtered results as CSV, including matches beyond the current page.
 - **History** shows recent state changes. **Handoffs** tracks changes of the preferred physical adapter for a destination.
 - **Sources** shows freshness. Warnings surface late collectors and conflicts.
 - **Optional tools** include a historical query and local Ollama count summaries. See the [operations guide](docs/operations.md).

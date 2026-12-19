@@ -7,3 +7,4 @@
 !public/*.js
 !public/*.css
 !public/*.html
+!archive.js

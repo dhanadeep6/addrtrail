@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "kind": "switch",
+  "path": "ports",
+  "filters": {
+    "state": "up",
+    "role": "access"
+  },
+  "fields": {
+    "mac": "client.mac",
+    "location": "label",
+    "ip": "client.ip"
+  }
+}

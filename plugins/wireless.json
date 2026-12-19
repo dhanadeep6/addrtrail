@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "kind": "wifi",
+  "path": "data.clients",
+  "next": "paging.next",
+  "filters": {
+    "connected": true
+  },
+  "fields": {
+    "mac": "radio.mac",
+    "ip": "address",
+    "location": "ap.name",
+    "user": "username"
+  }
+}

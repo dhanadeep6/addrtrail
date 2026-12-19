@@ -27,7 +27,12 @@ test('collector authentication, replacement, history and separation from viewer'
     assert.equal((await call(token,{rows:[{}]})).status,400)
     assert.equal((await call(token,{rows:[{mac:'001122334455',ip:'10.0.0.7'}]})).status,200)
     assert.equal((await (await call(cfg.viewer)).json()).rows[0].state,'Observed')
+    const at=(await (await call(cfg.viewer)).json()).time
+    const replay=(key,time)=>fetch('http://127.0.0.1:'+cfg.port+'/api/replay?at='+time,{headers:{authorization:'Bearer '+key}})
+    assert.equal((await replay(cfg.monitor,at)).status,401)
+    assert.equal((await replay(cfg.viewer,at-500)).status,404)
     await call(token,{rows:[]})
+    assert.equal((await (await replay(cfg.viewer,at)).json()).rows[0].ip,'10.0.0.7')
     const state=await (await call(cfg.viewer)).json()
     assert.equal(state.rows.length,0)
     assert.equal(state.events[0].state,'Removed')
@@ -48,6 +53,25 @@ test('collector authentication, replacement, history and separation from viewer'
     const lookup=await fetch('http://127.0.0.1:'+cfg.port+'/api/history?site=East&ip=10.0.0.2&at='+overlap.time,{headers:{authorization:'Bearer '+cfg.viewer}})
     assert.equal((await lookup.json()).changes[0].mac,'123456789012')
   } finally {
+    if(child.exitCode===null){const done=once(child,'exit');child.kill();await done}
+  }
+})
+test('local wizard rejects untrusted origins and duplicate names, then saves once',async t=>{
+  const cwd=mkdtempSync(join(tmpdir(),'wizard-test-'))
+  t.after(()=>rmSync(cwd,{recursive:true,force:true}))
+  const child=spawn(process.execPath,[resolve('wizard.js')],{cwd})
+  try{
+    const [message]=await once(child.stdout,'data',{signal:AbortSignal.timeout(5000)})
+    const url=new URL(String(message).trim().split(' ')[1])
+    const save=(entries,origin=url.origin)=>fetch(url.origin+'/save',{method:'POST',headers:{origin,authorization:'Bearer '+url.hash.slice(1)},body:JSON.stringify(entries)})
+    assert.equal((await fetch(url.origin)).status,200)
+    assert.equal((await save(['agent:A'],'https://example.org')).status,403)
+    assert.equal((await save(['agent:A','agent:a'])).status,400)
+    assert.equal((await save(['agent:A:HQ','dhcp:West'])).status,200)
+    const config=JSON.parse(readFileSync(join(cwd,'config.json')))
+    assert.equal(config.sources.A.site,'HQ')
+    assert.notEqual(config.viewer,config.sources.A.token)
+  }finally{
     if(child.exitCode===null){const done=once(child,'exit');child.kill();await done}
   }
 })

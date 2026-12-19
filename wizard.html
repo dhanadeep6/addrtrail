@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><title>Leasewatch setup</title><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/style.css"><script defer src="/wizard.js"></script></head>
+<body><main class="wrap"><form id="wizard">
+<strong>Leasewatch / Local setup</strong><h1>Connect your first site</h1>
+<p>New sources get individual tokens. Existing sources are preserved. No device is contacted during setup.</p>
+<label>Site name <input id="site" value="HQ" required maxlength="100" pattern="[^:]+"></label>
+<h2>Collectors</h2><p>For a Windows agent, enter the computer name. Leave out any integration you do not use.</p>
+<div id="entries"></div><button id="add" type="button">+ Add collector</button>
+<h2>Review</h2><p id="summary"></p><button type="submit" class="primary">Save configuration</button>
+<p id="result" role="status"></p></form></main></body></html>

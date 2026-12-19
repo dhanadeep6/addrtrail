@@ -42,7 +42,12 @@ function Get-EndpointSnapshot {
 }
 
 function Get-LeaseSnapshot {
+    $stats = @()
     $rows = foreach ($scope in Get-DhcpServerv4Scope -ComputerName $DhcpServer) {
+        try {
+            $usage=Get-DhcpServerv4ScopeStatistics -ComputerName $DhcpServer -ScopeId $scope.ScopeId
+            $stats+=@{id=$scope.ScopeId.ToString();used=[long]$usage.InUse;free=[long]$usage.Free}
+        } catch { Write-Warning "Statistics unavailable for $($scope.ScopeId)" }
         foreach ($lease in Get-DhcpServerv4Lease -ComputerName $DhcpServer -ScopeId $scope.ScopeId) {
             $mac=$lease.ClientId -replace '[-:]',''
             if ($mac -match '^[a-fA-F0-9]{12}$') {
@@ -50,7 +55,7 @@ function Get-LeaseSnapshot {
             } else { Write-Warning "Skipped non-MAC client ID for $($lease.IPAddress)" }
         }
     }
-    @{rows=@($rows)}
+    @{rows=@($rows);scopes=$stats}
 }
 
 function Get-MappedValue($Item,[string]$Path) {

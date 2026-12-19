@@ -24,7 +24,15 @@ export function normalize(kind, body, now) {
   const target=kind==='agent'?str(body.target):''
   if(target&&!isIPv4(target)) throw Error('Invalid route target')
   if(rows.filter(r=>r.preferred).length>1) throw Error('Multiple preferred routes')
-  return {kind,at:now,rows,target}
+  const scopes=[]
+  if(kind==='dhcp'&&body.scopes!=null){
+    if(!Array.isArray(body.scopes))throw Error('Invalid scope statistics')
+    for(const {id,used,free} of body.scopes){
+      if(!isIPv4(id)||![used,free].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Invalid scope')
+      scopes.push({id,used,free})
+    }
+  }
+  return {kind,at:now,rows,target,scopes}
 }
 
 export function build(sources,now) {
@@ -60,7 +68,8 @@ export function build(sources,now) {
     const reports=[...(r.leased?[{kind:'dhcp',source:r.source,seen:r.seen,detail:r.stale?'Old lease snapshot':'Lease recorded'}]:[]),
       ...all.filter(e=>!e.ip||e.ip===r.ip||e.kind==='agent').map(e=>({source:e.source,kind:e.kind,seen:e.seen,
         detail:!e.up?'Adapter down':!e.ip?'MAC only':e.ip+(e.preferred?' preferred':'')+(e.location?' · '+e.location:'')}))]
-    const row={owner,reports,target:agent?.target||'',ip:r.ip,mac:r.mac,host:agent?.host||r.host||network?.host||down?.host||'',
+    const corroborated=new Set(exact.map(e=>e.kind)).size>=2
+    const row={corroborated,owner,reports,target:agent?.target||'',ip:r.ip,mac:r.mac,host:agent?.host||r.host||network?.host||down?.host||'',
       user:state==='Observed'?(agent?.user||exact.find(e=>e.user)?.user||''):'',state,leased:r.leased,
       link:match?.link||down?.link||port?.link||'',location:network?.location||port?.location||'',
       preferred:!!agent?.preferred && state==='Observed',seen:Math.max(0,...exact.map(e=>e.seen),down?.seen||0,port?.seen||0),
@@ -73,6 +82,7 @@ export function build(sources,now) {
   })
   for(const rows of byIP.values()) if(rows.length>1) for(const r of rows) Object.assign(r,{state:'Conflict',user:'',preferred:false})
   for(const r of result){
+    r.confidence=r.state==='Conflict'?'Disputed':r.state!=='Observed'?'Unverified':r.corroborated?'Corroborated':'Single feed'
     r.reason=r.state==='Conflict'?'Reports disagree about IP, adapter state, device or identity. User and route attribution withheld.':
       r.preferred?'Windows selected this source IP'+(r.target?' for '+r.target:' for the monitored destination')+'.':
       r.state==='Disconnected'?'The endpoint reported this adapter down. Its lease can remain valid.':

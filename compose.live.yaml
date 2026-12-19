@@ -6,7 +6,8 @@ services:
       - "8443:8443"
     volumes:
       - ./config.json:/app/config.json:ro
-      - ./private:/app/private:ro
+      - ./private/server.crt:/app/private/server.crt:ro
+      - ./private/server.key:/app/private/server.key:ro
       - records:/app/data
     restart: unless-stopped
     read_only: true
