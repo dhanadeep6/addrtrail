@@ -1,3 +1,4 @@
+import {gateway} from './gateway.js'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs'
@@ -30,7 +31,7 @@ async function stop({child}){
   }
 }
 async function send(node,ip){
-  const res=await fetch(node.url+'/api/snapshot',{method:'POST',headers:{authorization:'Bearer '+token},body:JSON.stringify({rows:[{ip,mac:'020000000001'}]})})
+  const res=await fetch(node.url+'/api/snapshot',{method:'POST',headers:{connection:'close',authorization:'Bearer '+token},body:JSON.stringify({rows:[{ip,mac:'020000000001'}]})})
   assert.equal(res.status,200)
 }
 async function check(node,ip){
@@ -41,16 +42,25 @@ async function check(node,ip){
   }
   assert.fail('Missing shared sample')
 }
+let edge
 try{
   const first=await launch(),second=await launch()
-  await send(first,'192.0.2.10')
+  const routing=gateway([first,second].map(n=>({host:'127.0.0.1',port:Number(new URL(n.url).port)})),
+    async n=>(await fetch('http://127.0.0.1:'+n.port+'/healthz')).ok)
+  edge=routing.server
+  await routing.refresh()
+  edge.listen(0,'127.0.0.1')
+  await once(edge,'listening')
+  const front={url:'http://127.0.0.1:'+edge.address().port}
+  await send(front,'192.0.2.10')
   await check(second,'192.0.2.10')
   await stop(first)
-  await send(second,'192.0.2.11')
+  await send(front,'192.0.2.11')
   const replacement=await launch()
   await check(replacement,'192.0.2.11')
   console.log('Verified two instances, primary loss, continued writes and replacement bootstrap')
 }finally{
+  edge?.close()
   for(const node of nodes){
     await stop(node)
     rmSync(node.cwd,{recursive:true,force:true})
