@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose up -d --build
-      - run: curl --retry 10 --retry-connrefused -fsS http://127.0.0.1:8787/api/status | grep -q '"demo":true'
+      - run: docker compose up -d --build --wait --wait-timeout 60
+      - run: curl -fsS http://127.0.0.1:8787/api/status | grep -q '"demo":true'
       - if: always()
         run: docker compose down
