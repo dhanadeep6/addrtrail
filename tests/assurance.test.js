@@ -1,3 +1,4 @@
+import {explain} from '../assistant.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
@@ -78,4 +79,13 @@ test('staged recovery creates an independent database and rejects invalid archiv
     db.exec("INSERT INTO frames VALUES(1,'bad')")
     await assert.rejects(checkpoint(path,root))
   }finally{db.close()}
+})
+
+test('handoff answers require a same-site enrolled device and fresh lease, without model speculation',async()=>{
+  const wifi={site:'HQ',owner:'agent',link:'Wi-Fi',state:'Disconnected',leased:true,sources:['dhcp']}
+  const lan={site:'HQ',owner:'agent',link:'Ethernet',state:'Observed',preferred:true}
+  const ask=rows=>explain('test','Why is Wi-Fi still in DHCP after Ethernet?',{rows},()=>assert.fail('model invoked'))
+  assert.match(await ask([wifi,lan]),/1 enrolled/)
+  assert.match(await ask([wifi,{...lan,site:'Branch'}]),/0 enrolled/)
+  assert.match(await ask([{...wifi,sources:['old']},lan]),/0 enrolled/)
 })
