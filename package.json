@@ -1,6 +1,6 @@
 {
   "name": "leasewatch",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -15,7 +15,14 @@
     "case": "node scripts/case.js",
     "catalog": "node scripts/validate-catalog.js",
     "pilot-load": "node scripts/pilot-load.js",
-    "benchmark": "node scripts/benchmark.js"
+    "benchmark": "node scripts/benchmark.js",
+    "directory": "node scripts/directory.js",
+    "baseline": "node scripts/baseline.js",
+    "fleet": "node scripts/fleet.js",
+    "lab": "node scripts/lab.js",
+    "restore": "node scripts/restore.js",
+    "standby": "node scripts/standby.js",
+    "offline": "node scripts/offline.js"
   },
   "engines": {
     "node": ">=24"

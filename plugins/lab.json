@@ -1,0 +1,6 @@
+[
+  {"manifest":"plugins/wireless.json","fixture":"plugins/example.json","expected":[["192.0.2.44","02AA00000001","Observed"]]},
+  {"manifest":"plugins/radius.json","fixture":"plugins/example.json","expected":[["192.0.2.5","020000000005","Observed"]]},
+  {"manifest":"plugins/ports.json","fixture":"plugins/example.json","expected":[]},
+  {"manifest":"plugins/wireless.json","fixture":"plugins/ports.json","error":"Expected client list"}
+]
