@@ -5,5 +5,8 @@
   "dependencies": {
     "openid-client": "6.9.1",
     "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "jose": "6.3.1"
   }
 }
