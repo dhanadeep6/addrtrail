@@ -1,3 +1,4 @@
+import {relay} from '../alerts.js'
 import {explain} from '../assistant.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -88,4 +89,25 @@ test('handoff answers require a same-site enrolled device and fresh lease, witho
   assert.match(await ask([wifi,lan]),/1 enrolled/)
   assert.match(await ask([wifi,{...lan,site:'Branch'}]),/0 enrolled/)
   assert.match(await ask([{...wifi,sources:['old']},lan]),/0 enrolled/)
+})
+
+test('a burst of repeated incidents queues one redacted reference and re-arms on recovery',async()=>{
+  const db=setup()
+  const deliveries=[]
+  const q=relay(db,[{name:'test',type:'json',urlEnv:'HOOK'}],{HOOK:'https://receiver.example'},async(url,opts)=>{
+    deliveries.push(JSON.parse(opts.body))
+    return new Response()
+  })
+  const data={time:10,health:[{site:'Branch',name:'Private',kind:'wifi',healthy:false}],rows:[],scopes:[]}
+  const ops=operations(db,1,q)
+  const first=ops.capture(data)[0]
+  operations(db,1,q).capture(data)
+  assert.equal(q.stats().queued,1)
+  await q.drain(10)
+  assert.deepEqual(deliveries,[{id:first.reference,source:'addrtrail',kind:'Feed unavailable',at:10}])
+  ops.capture({...data,time:11,health:[]})
+  const second=ops.capture({...data,time:12})[0]
+  assert.notEqual(first.reference,second.reference)
+  assert.equal(q.stats().queued,1)
+  db.close()
 })
