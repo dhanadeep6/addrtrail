@@ -79,7 +79,7 @@ export function openWorkspace(dialog,source,load,site){
       '<h3>Collector configuration drift</h3>'+
       (!data.baseline?empty('Create a reviewed source baseline with npm run baseline and configure baselineFile.'):
       data.deviations.length?table(['Source','Site','Change','Fields'],data.deviations.map(d=>[d.name,d.site,d.change,d.fields.join(', ')])):empty('No differences against the source baseline.'))+
-      '<h3>Captured incidents</h3>'+table(['First detected','Site','Condition','Subject','Evidence'],data.cases.map(c=>[date(c.at),c.site,c.kind,c.subject,c.evidence.join(' / ')])))
+      '<h3>Captured incidents</h3>'+table(['First detected','Site','Condition','Subject','Evidence','Reference'],data.cases.map(c=>[date(c.at),c.site,c.kind,c.subject,c.evidence.join(' / '),c.reference])))
   }
   function overview(){
     const h=health(data),stats=coverage(rows),issues=findings(data)

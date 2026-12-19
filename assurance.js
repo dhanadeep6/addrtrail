@@ -39,7 +39,7 @@ export function readPrivate(path){
   return path?JSON.parse(readFileSync(path,'utf8').replace(/^\uFEFF/,'')):undefined
 }
 
-export function operations(db,days){
+export function operations(db,days,alerts){
   if(days!==undefined&&(!Number.isInteger(days)||days<1||days>365))throw Error('retentionDays must be 1 to 365')
   db.exec('CREATE TABLE IF NOT EXISTS incidents(id TEXT PRIMARY KEY,at INTEGER,payload TEXT)')
   const save=db.prepare('INSERT OR IGNORE INTO incidents VALUES(?,?,?)')
@@ -76,7 +76,7 @@ export function operations(db,days){
         if(next.has(id))return
         next.add(id)
         if(active.has(id))return
-        const payload=JSON.stringify({kind,site,subject,at:time,evidence})
+        const payload=JSON.stringify({reference:alerts?.enqueue(kind,time,site),kind,site,subject,at:time,evidence})
         if(save.run(id,time,'{}').changes)record.run(time,payload)
       }
       db.exec('BEGIN')

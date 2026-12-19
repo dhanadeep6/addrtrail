@@ -1,3 +1,4 @@
+import {relay} from './alerts.js'
 import {directory,drift,operations,readPrivate} from './assurance.js'
 import {changes,trends,forecast,vendorHint,canonical} from './insights.js'
 import {metricText} from './public/ops.js'
@@ -42,7 +43,8 @@ const frames=archive(db,config.frameLimit)
 const enrich=directory(readPrivate(config.directoryFile))
 const expected=readPrivate(config.baselineFile)
 const deviations=drift(expected,sources)
-const ops=operations(db,config.retentionDays)
+const alerts=relay(db,config.incidentRoutes)
+const ops=operations(db,config.retentionDays,alerts)
 const now=()=>Math.floor(Date.now()/1000)
 const cache=new Map(db.prepare('SELECT * FROM snapshots').all().filter(s=>Object.hasOwn(sources,s.id)).map(s=>[s.id,JSON.parse(s.payload)]).filter(([id,s])=>sources[id].kind===s.kind))
 const collectors=new Map(Object.entries(sources).map(e=>['Bearer '+e[1].token,e]))
@@ -121,6 +123,7 @@ function report(time=now(),replay=false,without=''){
     {at:time-160,site:'Default',owner:'Fin-014',kind:'USB adapter moved',from:'Lab-012',to:'Fin-014',previous:time-400}]:bindings.list(time)
   return {demo,time,cases,deviations,baseline:!!expected,retentionDays:config.retentionDays,health,rows,events,transitions,scopes,range,replay,activity,ai:!!config.model,certificate:!!config.clientCA}
 }
+if(config.incidentRoutes?.length)setInterval(()=>alerts.drain(now()).catch(()=>console.error('Incident queue unavailable')),5000).unref()
 if(!demo)setInterval(()=>{try{report()}catch{console.error('Snapshot processing failed. Check database availability.')}},15000).unref()
 async function handle(req,res){
   res.setHeader('X-Content-Type-Options','nosniff')
@@ -175,7 +178,8 @@ async function handle(req,res){
   if(req.method==='GET'&&req.url==='/metrics'){
     if(role!=='viewer')return send(401,'Viewer required')
     res.setHeader('Content-Type','text/plain; version=0.0.4; charset=utf-8')
-    return res.end(metricText(report()))
+    const metrics=metricText(report()),{queued,failed}=alerts.stats()
+    return res.end(metrics+'leasewatch_notifications_queued '+queued+'\nleasewatch_notifications_failed '+failed+'\n')
   }
   if(!demo&&req.method==='POST'&&req.url==='/api/ask'){
     if(role!=='viewer'||!config.model||req.headers['x-leasewatch']!=='ask')return send(403,'Disabled')
