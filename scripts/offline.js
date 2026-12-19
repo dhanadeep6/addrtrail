@@ -16,6 +16,16 @@ const components=files.map(file=>({
   type:'file',name:file,'bom-ref':'file:'+file,
   hashes:[{alg:'SHA-256',content:hash(execFileSync('git',['show',commit+':'+file]))}]
 }))
+const lock=JSON.parse(git('show',commit+':integrations/package-lock.json'))
+for(const [path,item] of Object.entries(lock.packages)){
+  if(!path)continue
+  const name=path.split('node_modules/').at(-1)
+  const ref='pkg:npm/'+name.replace('@','%40')+'@'+item.version
+  const [algorithm,digest]=item.integrity.split('-')
+  if(algorithm!=='sha512')throw Error('Check package checksum type')
+  components.push({type:'library',name,version:item.version,'bom-ref':path,purl:ref,scope:'optional',
+    hashes:[{alg:'SHA-512',content:Buffer.from(digest,'base64').toString('hex')}]})
+}
 const sbom={serialNumber:'urn:uuid:'+randomUUID(),bomFormat:'CycloneDX',specVersion:'1.5',version:1,
   metadata:{component:{type:'application',name:pkg.name,version:pkg.version,'bom-ref':commit,
     licenses:[{license:{id:pkg.license}}],hashes:[{alg:'SHA-256',content:digest}]}},components}
