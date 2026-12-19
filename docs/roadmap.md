@@ -1,6 +1,6 @@
-# AddrTrail v0.6 pilot
+# AddrTrail v0.7 pilot
 
-See [Operational readiness](readiness.md) for the v0.6 features and remaining acceptance criteria.
+See [Notifications](notifications.md) for external delivery and the README for source provenance. See [Operational readiness](readiness.md) for the v0.6 features and remaining acceptance criteria.
 
 The release numbers below refer to the requested roadmap. Some early features are already in this pilot. The project has not passed a production acceptance review.
 

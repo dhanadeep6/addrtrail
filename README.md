@@ -51,7 +51,19 @@ Open [localhost:8443](http://127.0.0.1:8443) on the server. Copy the viewer toke
 
 Follow the [setup guide](docs/operations.md) for Windows DHCP, multi-site monitoring, Docker with TLS, agent installation and network profiles. The dashboard refreshes every 10 seconds. Windows address changes trigger a report with periodic polling as a fallback.
 
-## New in the v0.6 pilot
+## AddrTrail v0.7 pilot
+
+[Incident notifications](docs/notifications.md) can send a reference to Jira, ServiceNow, Teams Workflows or a JSON receiver. They are disabled by default. Open **Operations → Operational checks** to inspect the local evidence.
+
+Successful main builds publish an **addrtrail-source** workflow artifact containing a source ZIP, SHA256SUMS and a CycloneDX file inventory. Extract the workflow artifact first. For a downloaded release use the attached addrtrail ZIP. Verify that ZIP with the GitHub CLI using its actual file name.
+
+~~~sh
+gh attestation verify addrtrail-COMMIT.zip --repo dhanadeep6/addrtrail
+~~~
+
+The inventory covers tracked source files. Supply Node.js, optional external programs and container base images separately. GitHub's automatically generated repository downloads and locally generated ZIPs may differ from the attested archive.
+
+## v0.6 pilot
 
 Use **Operations → IP investigation** to inspect a saved address and **Operational checks** to see incident evidence and source drift. The [deployment and recovery guide](docs/readiness.md) covers directory exports, privacy, secondary delivery, fleet health, audit logs, offline bundles and restore drills.
 
