@@ -26,7 +26,21 @@ export async function explain(model,question,report,request=fetch){
   const size=info.model_info?.['general.parameter_count']
   if(info.remote_host||info.remote_model||!Number.isSafeInteger(size)||size<=0||size>30_000_000_000)throw Error('Unverified model size')
   const {rows,health,scopes,transitions}=report
-  const facts={signals:findings({...report,activity:[]}).map(({code,count})=>({code,count})),addresses:rows.length,lateSources:health.filter(s=>!s.healthy).length,
+  const verified=findings({...report,activity:[]})
+  if(/^triage$/i.test(question.trim())){
+    if(!verified.length)return 'No active findings in this sample. Verify collector coverage.'
+    const codes=verified.map(v=>v.code)
+    const answer=await post('chat',{model,stream:false,think:false,options:{temperature:0,num_predict:120},
+      format:{type:'object',properties:{order:{type:'array',items:{type:'string',enum:codes}}},required:['order']},
+      messages:[{role:'system',content:'Order the observed issue codes by urgency. Return each code once.'},
+        {role:'user',content:JSON.stringify(verified.map(({code,title,count})=>({code,title,count})))}]})
+    let order
+    try{order=JSON.parse(answer.message.content).order}catch{}
+    const valid=Array.isArray(order)&&order.length===codes.length&&codes.every(c=>order.includes(c))
+    const ranked=valid?order.map(c=>verified.find(v=>v.code===c)):verified
+    return (valid?'Model priority':'Default priority')+' · '+ranked.map((f,i)=>(i+1)+'. '+f.title+' ('+f.count+'). '+f.action).join(' ')
+  }
+  const facts={signals:verified.map(({code,count})=>({code,count})),addresses:rows.length,lateSources:health.filter(s=>!s.healthy).length,
     conflicts:rows.filter(r=>r.state==='Conflict').length,unconfirmed:rows.filter(r=>r.state==='Unconfirmed').length,
     ipv6:rows.filter(r=>r.family==='IPv6').length,vpn:rows.filter(r=>r.deviceType==='VPN').length,
     atRiskScopes:scopes.filter(s=>s.fresh&&s.hours!=null&&s.hours<=24).length,handoffs:transitions.length}

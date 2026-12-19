@@ -99,3 +99,15 @@ test('usage anomalies require stable capacity, fresh samples and continuous minu
   points[8].free=30
   assert.equal(changesInUsage(points,current).anomaly,undefined)
 })
+
+test('triage accepts only rankings of known issues and never prints model-supplied findings',async()=>{
+  const report={rows:[{state:'Conflict',ip:'192.0.2.10'}],health:[{healthy:false}],scopes:[],transitions:[]}
+  for(const order of [['conflict','stale'],['unverified claim','stale']]){
+    const response=await explain('local','triage',report,async(url,options)=>{
+      assert.doesNotMatch(options.body,/192.0.2.10/)
+      return Response.json(url.endsWith('show')?{model_info:{'general.parameter_count':1000000000}}:{message:{content:JSON.stringify({order})}})
+    })
+    assert.match(response,order[0]==='conflict'?/^Model priority .*1. Conflicting/:/^Default priority .*1. Late/)
+    assert.doesNotMatch(response,/unverified claim/)
+  }
+})
