@@ -35,3 +35,35 @@ jobs:
       - run: curl -fsS http://127.0.0.1:8787/api/status | grep -q '"demo":true'
       - if: always()
         run: docker compose down
+  provenance:
+    needs: [tests, container]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm run offline
+      - run: cd private/offline-* && sha256sum -c SHA256SUMS
+      - run: cp private/offline-*/source.cdx.json source.cdx.json
+      - uses: actions/attest@v4
+        with:
+          subject-path: private/offline-*/*.zip
+          create-storage-record: false
+      - uses: actions/attest@v4
+        with:
+          subject-path: private/offline-*/*.zip
+          sbom-path: source.cdx.json
+          create-storage-record: false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: addrtrail-source
+          path: private/offline-*/*
+          if-no-files-found: error
