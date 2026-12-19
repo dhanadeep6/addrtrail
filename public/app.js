@@ -95,7 +95,7 @@ function render(){
     const address=addressButton(r)
     const values=log?[cell(r.owner,r.site),cell(r.kind),cell(r.from),cell(r.to),date(r.previous),date(r.at)]:devices?[cell(r.owner||r.host||r.mac,[...new Set(r.items.map(i=>i.deviceType).filter(Boolean))].join(' · ')||r.site),r.adapters,cell(r.users),r.items.map(addressButton).join(' · '),pill(r.summary),r.preferred?r.ip:'—']:
       capacity?scopeCells(r):map?[cell(r.site),cell(r.location),cell(r.host,r.mac),address,pill(r.state)]:moves?[cell(r.owner),cell(r.from.ip,r.from.link),cell(r.to.ip,r.to.link),cell(r.target),date(r.at)]:
-      sources?[cell(r.name,r.site),labels[r.kind],cell(r.vendor,r.suggestion),pill(r.healthy?'Fresh':'Late / missing'),r.count,date(r.at)]:
+      sources?[cell(r.name,r.site),labels[r.kind],r.kind==='agent'?cell('Windows agent',r.agentVersion||'Version unknown'):cell(r.vendor,r.suggestion),pill(r.healthy?'Fresh':'Late / missing'),r.count,date(r.at)]:
       [view===0?address+(r.preferred?'<small>Preferred route</small>':''):cell(r.ip,r.preferred?'Preferred route':''),
       cell(r.host,segment(r)+' · '+macText(r)),cell(r.user),pill(r.state),cell(r.link,r.location),cell(r.sources.map(k=>labels[k]).join(' + '),r.confidence),date(view?r.at:r.seen)]
     return '<tr>'+values.map(c=>'<td>'+c+'</td>').join('')+'</tr>'

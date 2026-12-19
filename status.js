@@ -45,7 +45,7 @@ export function normalize(kind, body, now) {
       scopes.push({id,used,free,leaseHours:Number.isFinite(leaseHours)&&leaseHours>0?leaseHours:null})
     }
   }
-  return {kind,at:now,rows,target,scopes,platform:str(body.platform)}
+  return {kind,at:now,rows,target,scopes,platform:str(body.platform),agentVersion:kind==='agent'?str(body.agentVersion):''}
 }
 
 export function build(sources,now) {

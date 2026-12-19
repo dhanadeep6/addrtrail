@@ -84,7 +84,7 @@ function Get-EndpointSnapshot {
             $rows=@($rows)+@(@{adapterId='VPN-'+$addr.InterfaceAlias;category='VPN';link='VPN';up=$true;ip=$addr.IPAddress;preferred=($addr.IPAddress -eq $best.IPAddress -and $addr.InterfaceIndex -eq $best.InterfaceIndex)})
         }
     }
-    @{target=$Target;host=$env:COMPUTERNAME;user=(Get-CimInstance Win32_ComputerSystem).UserName;rows=@($rows)}
+    @{agentVersion='0.8.0';target=$Target;host=$env:COMPUTERNAME;user=(Get-CimInstance Win32_ComputerSystem).UserName;rows=@($rows)}
 }
 
 function Get-LeaseSnapshot {

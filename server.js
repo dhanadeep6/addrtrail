@@ -94,7 +94,7 @@ function report(time=now(),replay=false,without=''){
   }
   const health=Object.entries(demo?current:sources).map(([name,{kind}])=>{
     const s=current[name]
-    return {name,kind,...vendorHint(s?.platform||sources[name]?.platform||s?.rows.find(r=>r.platform)?.platform||''),site:sources[name]?.site||'Default',at:s?.at,count:s?.rows.length||0,healthy:!!s&&time-s.at<=ttl[kind]}
+    return {name,kind,agentVersion:s?.agentVersion,...vendorHint(s?.platform||sources[name]?.platform||s?.rows.find(r=>r.platform)?.platform||''),site:sources[name]?.site||'Default',at:s?.at,count:s?.rows.length||0,healthy:!!s&&time-s.at<=ttl[kind]}
   })
   const scopes=Object.entries(current).flatMap(([source,s])=>(s.scopes||[]).map(scope=>({...scope,source,site:sources[source]?.site||'Default',fresh:time-s.at<=ttl.dhcp})))
   for(const scope of scopes){

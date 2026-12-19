@@ -6,6 +6,7 @@
   "type": "module",
   "repository": "github:dhanadeep6/addrtrail",
   "scripts": {
+    "agents": "node scripts/agents.js",
     "start": "node server.js",
     "demo": "node server.js --demo",
     "backup": "node scripts/backup.js",
