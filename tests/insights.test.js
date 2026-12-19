@@ -1,3 +1,4 @@
+import {changesInUsage} from '../insights.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
@@ -85,4 +86,16 @@ test('model size gate rejects unknown and oversized models before chat; sends ag
     else await assert.rejects(result)
     assert.equal(sent,size===8000000000)
   }
+})
+
+test('usage anomalies require stable capacity, fresh samples and continuous minute data',()=>{
+  const points=Array.from({length:12},(_,i)=>({at:i*60,used:i===11?70:50,free:i===11?30:50}))
+  const current={...points.at(-1),fresh:true}
+  assert.equal(changesInUsage(points,current).anomaly,'Above trend')
+  assert.equal(changesInUsage(points,{...current,fresh:false}).anomaly,undefined)
+  points[8].at-=2000
+  assert.equal(changesInUsage(points,current).anomaly,undefined)
+  points[8].at=480
+  points[8].free=30
+  assert.equal(changesInUsage(points,current).anomaly,undefined)
 })

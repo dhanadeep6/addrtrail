@@ -208,7 +208,7 @@ export function openWorkspace(dialog,source,load,site){
   }
   function leases(){
     pane.innerHTML=heading('Lease planning','Advisory only. Duration trials are intended for high-turnover pools. Check churn and renewal load before applying changes. No DHCP settings are written.')+
-      table(['Server','Pool','Duration','Used / free','Trend','Recommendation'],scopes.map(s=>[s.source,s.id,s.leaseHours?s.leaseHours+' h':'Unknown',s.used+' / '+s.free,s.outlook,leaseAdvice(s)]))
+      table(['Server','Pool','Duration','Used / free','Trend','Latest / typical per minute','Recommendation'],scopes.map(s=>[s.source,s.id,s.leaseHours?s.leaseHours+' h':'Unknown',s.used+' / '+s.free,s.outlook,s.lastPerMinute==null?'Learning':s.lastPerMinute.toFixed(1)+' / '+s.typicalPerMinute.toFixed(1)+' '+s.anomaly,leaseAdvice(s)]))
   }
   function privacy(){
     const report=privateCase(data)

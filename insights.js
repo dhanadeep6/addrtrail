@@ -67,6 +67,28 @@ export function forecast(points,current){
   return {...stats,outlook:hours>168?'Over 7 days':hours<1?'Under 1 hour':Math.ceil(hours)+(Math.ceil(hours)===1?' hour':' hours'),hours:Math.ceil(hours)}
 }
 
+export function changesInUsage(points,scope){
+  if(!scope.fresh||points.length<12)return {}
+  const total=scope.used+scope.free
+  const rates=[]
+  for(let i=points.length-1;i>0;i--){
+    const current=points[i],previous=points[i-1],dt=current.at-previous.at
+    if(dt<60||dt>900||previous.used+previous.free!==total||current.used+current.free!==total)break
+    rates.push((current.used-previous.used)*60/dt)
+  }
+  if(rates.length<11)return {}
+  const latest=rates.shift()
+  const median=values=>{
+    values.sort((a,b)=>a-b)
+    const i=Math.floor(values.length/2)
+    return (values[i]+values[values.length-1-i])/2
+  }
+  const typical=median(rates)
+  const mad=median(rates.map(n=>Math.abs(n-typical)))
+  const unusual=Math.abs(latest-typical)>=Math.max(3,total*0.01,6*mad)
+  return {typicalPerMinute:typical,lastPerMinute:latest,anomaly:unusual?(latest>typical?'Above trend':'Below trend'):''}
+}
+
 export function trends(db){
   db.exec('CREATE TABLE IF NOT EXISTS usage(site TEXT,source TEXT,scope TEXT,at INTEGER,used INTEGER,free INTEGER,PRIMARY KEY(site,source,scope,at))')
   const record=db.prepare('INSERT OR REPLACE INTO usage VALUES (?,?,?,?,?,?)')
@@ -79,7 +101,8 @@ export function trends(db){
       cleanup.run(snapshot.at-86400)
     },
     predict(scope,time){
-      return forecast(history.all(scope.site,scope.source,scope.id,time-21600,time),scope)
+      const points=history.all(scope.site,scope.source,scope.id,time-21600,time)
+      return {...forecast(points,scope),...changesInUsage(points,scope)}
     }
   }
 }

@@ -112,6 +112,7 @@ export function findings(data){
   const add=(code,count,title,action)=>{if(count)result.push({code,count,title,action})}
   add('stale',late,'Late collectors','Check collector connectivity before interpreting missing sessions.')
   add('conflict',conflicts,'Conflicting address records','Compare the agent, network timestamp, VLAN and VRF before attributing an IP.')
+  add('change',data.scopes.filter(s=>s.fresh&&s.anomaly).length,'Unusual DHCP usage changes','Compare recent joins and releases against scheduled maintenance and DHCP server counters.')
   add('pressure',pressure,'Scopes at risk within a day','Check the usage trend and pool exclusions with the DHCP server.')
   add('flap',repeats,'Devices with frequent handoffs','Review the last ten minutes for repeated route changes and inspect the dock or wireless link.')
   add('retained',down,'Disconnected adapters with leases','The interface went down while DHCP retained its lease. Check the preferred route and allow normal expiry.')
