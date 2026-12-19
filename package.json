@@ -15,6 +15,7 @@
     "setup": "node configure.js",
     "test": "node --test tests/*.test.js",
     "case": "node scripts/case.js",
+    "market": "node scripts/market.js",
     "catalog": "node scripts/validate-catalog.js",
     "pilot-load": "node scripts/pilot-load.js",
     "benchmark": "node scripts/benchmark.js",

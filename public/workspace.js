@@ -217,12 +217,19 @@ export function openWorkspace(dialog,source,load,site){
     q('#caseDownload').onclick=()=>download(report,'leasewatch-case.json')
   }
   async function plugins(){
-    pane.innerHTML=heading('Plugin catalog','Bundled community manifests run without executable plugin code. Download a mapping and test it on a fixture before configuring the collector.')+'<div id="catalog">Loading…</div>'
+    pane.innerHTML=heading('Plugin catalog','Bundled community manifests run without executable plugin code. Download a mapping and test it on a fixture before configuring the collector.')+'<div class="bar"><input id="filterCatalog" aria-label="Filter integrations" placeholder="Search integration profiles"></div><div id="catalog">Loading…</div>'
     const target=q('#catalog')
     try{
       const list=await load('/api/catalog')
       if(version()!=='9')return
       target.innerHTML=list.map(({name,description,manifest,example},i)=>'<div class="plugin"><h3>'+esc(name)+'</h3><p>'+esc(description)+'</p><details><summary>Mapping and test output</summary><pre>'+esc(JSON.stringify({manifest,example},null,2))+'</pre></details><button data-index="'+i+'">Download JSON</button></div>').join('')
+      q('#filterCatalog').oninput=e=>{
+        const term=e.target.value.trim().toLowerCase()
+        for(const [i,card] of Array.from(target.children).entries()){
+          const item=list[i]
+          card.hidden=![item.name,item.description,item.file,item.manifest.kind].join(' ').toLowerCase().includes(term)
+        }
+      }
       target.onclick=e=>{const item=list[e.target.dataset.index];if(item)download(item.manifest,item.file)}
     }catch{target.textContent='The catalog could not be loaded.'}
   }
