@@ -22,3 +22,6 @@
 
 !assurance.js
 !alerts.js
+!integrations/
+!integrations/*.js
+!integrations/package*.json

@@ -55,6 +55,26 @@ if(!demo){
   ops.purge(now(),cache,previous)
   if(config.omitUsers)for(const s of cache.values())for(const row of s.rows)row.user=''
 }
+function saveSnapshot(id,s,snapshot){
+  if(config.omitUsers)for(const row of snapshot.rows)row.user=''
+  const move=handoff(cache.get(id),snapshot)
+  if(move)move.site=s.site||'Default'
+  db.exec('BEGIN')
+  try{
+    db.prepare('INSERT OR REPLACE INTO snapshots VALUES (?,?)').run(id,JSON.stringify(snapshot))
+    const site=s.site||'Default'
+    bindings.track(site,id,snapshot)
+    usage.save(site,id,snapshot)
+    if(move){
+      db.prepare('INSERT INTO transitions VALUES (?,?)').run(id,JSON.stringify(move))
+      db.exec('DELETE FROM transitions WHERE rowid <= (SELECT max(rowid) FROM transitions)-10000')
+    }
+    db.exec('COMMIT')
+  }catch(err){db.exec('ROLLBACK');throw err}
+  cache.set(id,snapshot)
+}
+if(config.postgres)cache.clear()
+const cluster=config.postgres?await (await import('./integrations/shared.js')).shared(config.postgres,sources,saveSnapshot,config.retentionDays):null
 const demoSwitch=now()-60
 function report(time=now(),replay=false,without=''){
   if(!demo)ops.purge(time,cache,previous)
@@ -152,6 +172,11 @@ async function handle(req,res){
     res.setHeader('Content-Type',{'/':'text/html','/explore.js':'text/javascript','/app.js':'text/javascript','/style.css':'text/css'}[req.url]+'; charset=utf-8')
     return res.end(readFileSync('public/'+file[req.url]))
   }
+  if(req.url==='/healthz'&&req.method==='GET'){
+    const ok=!cluster||cluster.healthy()
+    return send(ok?200:503,{ok})
+  }
+  if(cluster&&!cluster.healthy()&&(req.url.startsWith('/api/')||req.url==='/metrics'))return send(503,'Shared store unavailable')
   if(sso&&req.url.startsWith('/auth/'))return sso.handle(req,res)
   if(req.url==='/api/login')return send(200,{enabled:!!sso})
   const auth=req.headers.authorization
@@ -263,21 +288,9 @@ async function handle(req,res){
       if(s.kind==='agent'&&body.host?.toLowerCase()!==id.toLowerCase()) return send(403,'Agent hostname mismatch')
       const snapshot=normalize(s.kind,body,now())
       if(config.omitUsers)for(const row of snapshot.rows)row.user=''
-      const move=handoff(cache.get(id),snapshot)
-      if(move)move.site=s.site||'Default'
-      db.exec('BEGIN')
-      try{
-        db.prepare('INSERT OR REPLACE INTO snapshots VALUES (?,?)').run(id,JSON.stringify(snapshot))
-        const site=s.site||'Default'
-        bindings.track(site,id,snapshot)
-        usage.save(site,id,snapshot)
-        if(move){
-          db.prepare('INSERT INTO transitions VALUES (?,?)').run(id,JSON.stringify(move))
-          db.exec('DELETE FROM transitions WHERE rowid <= (SELECT max(rowid) FROM transitions)-10000')
-        }
-        db.exec('COMMIT')
-      }catch(err){db.exec('ROLLBACK');throw err}
-      cache.set(id,snapshot)
+      if(cluster){
+        try{await cluster.publish(id,snapshot)}catch{return send(503,'Shared snapshot unavailable')}
+      }else saveSnapshot(id,s,snapshot)
       return send(200,{accepted:snapshot.rows.length})
     }catch{return send(400,'Could not save snapshot. Check fields, timestamps and storage.')}
   }

@@ -35,8 +35,26 @@ jobs:
       - run: curl -fsS http://127.0.0.1:8787/api/status | grep -q '"demo":true'
       - if: always()
         run: docker compose down
+  cluster:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: addrtrail-synthetic-only
+        ports: ['15483:5432']
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci --prefix integrations --ignore-scripts --no-fund --no-audit
+      - run: node integrations/cluster-check.js
+        env:
+          TRIAL_PASSWORD: addrtrail-synthetic-only
   provenance:
-    needs: [tests, container]
+    needs: [tests, container, cluster]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
