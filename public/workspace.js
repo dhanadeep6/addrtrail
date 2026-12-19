@@ -34,7 +34,7 @@ export function openWorkspace(dialog,source,load,site){
   const events=timeline(data)
   const devices=group(rows,deviceKey)
   const q=s=>dialog.querySelector(s)
-  const sections=['Overview','Compare','Device passports','Incident timeline','Digital twin','Floor plan','Traffic','Lease planning','Private export','Plugin catalog','IP investigation','Operational checks']
+  const sections=['Overview','Compare','Device passports','Incident timeline','Digital twin','Floor plan','Traffic','Lease planning','Private export','Plugin catalog','IP investigation','Operational checks','LLDP neighbors']
   dialog.innerHTML='<div class="studioHead"><div><strong>Network operations</strong><small>'+esc(site||'All sites')+' · '+(data.demo?'Demo · ':'')+'Snapshot '+esc(date(data.time))+'</small></div><button id="exitStudio">Close</button></div>'+
     '<div class="studioBody"><aside>'+sections.map((s,i)=>'<button data-page="'+i+'">'+s+'</button>').join('')+'</aside><div class="pane"></div></div>'
   const pane=q('.pane')
@@ -47,7 +47,7 @@ export function openWorkspace(dialog,source,load,site){
     clean()
     for(const button of dialog.querySelectorAll('aside button'))button.classList.toggle('chosen',button.dataset.page===String(n))
     pane.scrollTop=0
-    ;[overview,diff,passport,incidents,twin,floor,bandwidth,leases,privacy,plugins,trace,controls][n]()
+    ;[overview,diff,passport,incidents,twin,floor,bandwidth,leases,privacy,plugins,trace,controls,neighbors][n]()
   }
   q('aside').onclick=e=>{if(e.target.dataset.page)open(Number(e.target.dataset.page))}
   function trace(){
@@ -71,6 +71,18 @@ export function openWorkspace(dialog,source,load,site){
       }catch{target.textContent='Lookup failed. Check the address, time and server connection.'}
       finally{button.disabled=false}
     }
+  }
+  function neighbors(){
+    const links=data.health.flatMap(feed=>(feed.neighbors||[]).map(n=>({...n,feed})))
+    pane.innerHTML=heading('LLDP neighbors','Fresh advertisements from managed switches. Local numbers are LLDP port indices. A reported neighbor does not establish the traffic path.')+
+      '<div class="bar"><input id="peerFilter" placeholder="Filter switch, site or port" aria-label="Filter links"></div><div id="peerResults"></div>'
+    const draw=()=>{
+      const term=q('#peerFilter').value.toLowerCase()
+      const records=links.map(n=>[n.feed.site,n.feed.name,n.localPort,n.remote,n.remotePort,date(n.feed.at)])
+      q('#peerResults').innerHTML=table(['Site','Switch source','Local index','Neighbor','Peer port','Received'],records.filter(r=>r.join(' ').toLowerCase().includes(term)))
+    }
+    q('#peerFilter').oninput=draw
+    draw()
   }
   function controls(){
     pane.innerHTML=heading('Operational checks','First evidence is saved when a condition appears. Cleared conditions remain in the log. Times refer to server detection.')+

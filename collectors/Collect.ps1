@@ -122,7 +122,12 @@ function Get-NetworkSnapshot {
             if ($LASTEXITCODE -eq 0) { $platform=([string]$info -replace '[\r\n]',' ') }
         }
         if ($platform.Length -gt 255) { $platform=$platform.Substring(0,255) }
-        return @{rows=$bridgeRows;platform=$platform}
+        $report=@{rows=$bridgeRows;platform=$platform}
+        if ($cfg.lldp -eq $true) {
+            try { $report.neighbors=@(Get-ManagedNeighbors $cfg.bridge) }
+            catch { Write-Warning 'LLDP unavailable. Sending forwarding records only.' }
+        }
+        return $report
     }
     if ($cfg.csv) {
         $stamp=([DateTimeOffset](Get-Item -LiteralPath $cfg.csv).LastWriteTimeUtc).ToUnixTimeSeconds()

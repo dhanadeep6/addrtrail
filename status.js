@@ -45,7 +45,14 @@ export function normalize(kind, body, now) {
       scopes.push({id,used,free,leaseHours:Number.isFinite(leaseHours)&&leaseHours>0?leaseHours:null})
     }
   }
-  return {kind,at:now,rows,target,scopes,platform:str(body.platform),agentVersion:kind==='agent'?str(body.agentVersion):''}
+  const edges=kind==='switch'?body.neighbors??[]:[]
+  if(!Array.isArray(edges)||edges.length>4096)throw Error('Invalid adjacency list')
+  const neighbors=edges.map(n=>{
+    const localPort=str(n.localPort),remote=str(n.remote),remotePort=str(n.remotePort)
+    if(!localPort||!remote)throw Error('Missing neighbor identity')
+    return {localPort,remote,remotePort}
+  })
+  return {kind,at:now,neighbors,rows,target,scopes,platform:str(body.platform),agentVersion:kind==='agent'?str(body.agentVersion):''}
 }
 
 export function build(sources,now) {

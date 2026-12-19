@@ -24,3 +24,10 @@ try {
     Remove-Item -LiteralPath $temp.FullName,($temp.FullName+'.json') -ErrorAction SilentlyContinue
 }
 'Collector checks passed'
+function snmpwalk {
+    $global:LASTEXITCODE=0
+    if($args[-1] -like '*.7'){'.1.0.8802.1.1.2.1.4.1.1.7.44.3.1 "Gi0/2"'}
+    else {'.1.0.8802.1.1.2.1.4.1.1.9.44.3.1 "CORE-1"'}
+}
+$links=@(Get-ManagedNeighbors 'edge.example.org')
+if($links.Count -ne 1 -or $links[0].remotePort -ne 'Gi0/2' -or $links[0].localPort -ne '3' -or $links[0].remote -ne 'CORE-1'){throw 'LLDP join failed'}
