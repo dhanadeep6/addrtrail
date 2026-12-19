@@ -74,14 +74,22 @@ function downloadCSV(list,view){
     if(/^[\s\u0000-\u001f]*[=+@-]/.test(s))s="'"+s
     return '"'+s.replaceAll('"','""')+'"'
   }
+  const aliases=new Map()
+  const mask=$('#mask').checked
+  const safe=new Set(['family','state','confidence','preferred','healthy','count','kind','used','free','fresh','adapters','summary','rate','outlook'])
   const lines=list.map(row=>fields.map(field=>{
     let value=field==='addresses'?row.items.map(r=>r.ip).join(' '):field.split('.').reduce((obj,k)=>obj?.[k],row)
-    if((field==='at'||field==='seen'||field==='previous')&&value)value=new Date(value*1000).toISOString()
+    if(mask&&value!=null&&value!==''&&!safe.has(field)){
+      const group=field.includes('ip')?'ip':field==='owner'?'host':field
+      const key=JSON.stringify([group,value])
+      if(!aliases.has(key))aliases.set(key,group+'-'+(aliases.size+1))
+      value=aliases.get(key)
+    }else if((field==='at'||field==='seen'||field==='previous')&&value)value=new Date(value*1000).toISOString()
     return quote(value)
   }).join(','))
   const url=URL.createObjectURL(new Blob(['\ufeff'+[fields.join(','),...lines].join('\r\n')],{type:'text/csv;charset=utf-8'}))
   const a=document.createElement('a')
-  a.download='leasewatch-'+data.time+'.csv'
+  a.download=(mask?'leasewatch-masked-':'leasewatch-')+data.time+'.csv'
   a.href=url
   a.click()
   setTimeout(()=>URL.revokeObjectURL(url),1000)

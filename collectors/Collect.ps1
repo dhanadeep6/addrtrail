@@ -17,7 +17,13 @@ if (!$Token -and !$Preview -and $Mode -eq 'Agent' -and (Test-Path (Join-Path $PS
 if (!$Preview -and !$Token) { throw 'Set LEASEWATCH_TOKEN' }
 if ($Mode -eq 'Agent' -and !$Target) { throw 'Set Target to an internal IP destination' }
 
+$script:TrafficCache=@{}
 function Get-EndpointSnapshot {
+    $sampleTime=[DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+    $counters=@{}
+    try {
+        foreach ($counter in Get-NetAdapterStatistics) { $counters[$counter.Name]=$counter }
+    } catch { Write-Verbose 'Traffic counters unavailable' }
     $best = $null
     try { $best = Find-NetRoute -RemoteIPAddress $Target | Where-Object { $_.IPAddress } | Select-Object -First 1 }
     catch { Write-Warning 'Route unavailable' }
@@ -38,6 +44,19 @@ function Get-EndpointSnapshot {
         if ($mac -notmatch '^([a-f0-9]{2}[-:]){5}[a-f0-9]{2}$' -or $mac -eq '00-00-00-00-00-00') { $mac='' }
         $id=[string]$adapter.InterfaceGuid
         if (!$id) { $id='if-'+$adapter.ifIndex }
+        $rx=$null
+        $tx=$null
+        $counter=$counters[$adapter.Name]
+        $last=$script:TrafficCache[$id]
+        if ($counter -and $adapter.Status -eq 'Up') {
+            $received=[double]$counter.ReceivedBytes
+            $sent=[double]$counter.SentBytes
+            if ($last -and $sampleTime -gt $last.at -and $sampleTime-$last.at -le 90000 -and $received -ge $last.rx -and $sent -ge $last.tx) {
+                $rx=[Math]::Round(($received-$last.rx)*8000/($sampleTime-$last.at))
+                $tx=[Math]::Round(($sent-$last.tx)*8000/($sampleTime-$last.at))
+            }
+            $script:TrafficCache[$id]=@{rx=$received;tx=$sent;at=$sampleTime}
+        } else { $script:TrafficCache.Remove($id) }
         $description=[string]$adapter.InterfaceDescription
         $category=''
         $link = switch ([int]$adapter.NdisPhysicalMedium) {
@@ -55,7 +74,7 @@ function Get-EndpointSnapshot {
         } elseif ($adapter.Status -eq 'Up') {
             foreach ($addr in $addresses) {
                 if ($addr.InterfaceIndex -eq $adapter.ifIndex) {
-                    @{mac=$mac;adapterId=$id;description=$description;category=$category;link=$link;up=$true;ip=$addr.IPAddress;preferred=($addr.IPAddress -eq $best.IPAddress -and $addr.InterfaceIndex -eq $best.InterfaceIndex)}
+                    @{mac=$mac;rxBps=$rx;txBps=$tx;adapterId=$id;description=$description;category=$category;link=$link;up=$true;ip=$addr.IPAddress;preferred=($addr.IPAddress -eq $best.IPAddress -and $addr.InterfaceIndex -eq $best.InterfaceIndex)}
                 }
             }
         }
@@ -73,7 +92,7 @@ function Get-LeaseSnapshot {
     $rows = foreach ($scope in Get-DhcpServerv4Scope -ComputerName $DhcpServer) {
         try {
             $usage=Get-DhcpServerv4ScopeStatistics -ComputerName $DhcpServer -ScopeId $scope.ScopeId
-            $stats+=@{id=$scope.ScopeId.ToString();used=[long]$usage.InUse;free=[long]$usage.Free}
+            $stats+=@{id=$scope.ScopeId.ToString();used=[long]$usage.InUse;free=[long]$usage.Free;leaseHours=$scope.LeaseDuration.TotalHours}
         } catch { Write-Warning "Statistics unavailable for $($scope.ScopeId)" }
         foreach ($lease in Get-DhcpServerv4Lease -ComputerName $DhcpServer -ScopeId $scope.ScopeId) {
             $mac=$lease.ClientId -replace '[-:]',''

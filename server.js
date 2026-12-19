@@ -1,4 +1,6 @@
 import {changes,trends,forecast,vendorHint,canonical} from './insights.js'
+import {metricText} from './public/ops.js'
+import {catalog} from './catalog.js'
 import {reader,validateReaders} from './access.js'
 import {explain} from './assistant.js'
 import {archive} from './archive.js'
@@ -110,7 +112,7 @@ async function handle(req,res){
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('Cache-Control','no-store')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'")
   function send(status,data){
     const body=JSON.stringify(data)
     res.setHeader('Content-Type','application/json')
@@ -122,6 +124,10 @@ async function handle(req,res){
       })
     }else{res.writeHead(status);res.end(body)}
   }
+  if(req.method==='GET'&&['/ops.js','/workspace.js','/workspace.css'].includes(req.url)){
+    res.setHeader('Content-Type',req.url.endsWith('.css')?'text/css':'text/javascript')
+    return res.end(readFileSync(new URL('./public'+req.url,import.meta.url)))
+  }
   const file={'/':'index.html','/explore.js':'explore.js','/app.js':'app.js','/style.css':'style.css'}
   if(req.method==='GET'&&Object.hasOwn(file,req.url)){
     res.setHeader('Content-Type',{'/':'text/html','/explore.js':'text/javascript','/app.js':'text/javascript','/style.css':'text/css'}[req.url]+'; charset=utf-8')
@@ -130,6 +136,15 @@ async function handle(req,res){
   const auth=req.headers.authorization
   const role=demo?'viewer':reader(req,config)
   if(config.clientCA&&req.url.startsWith('/api/')&&req.url!=='/api/snapshot'&&!role)return send(403,'A trusted reader certificate is required')
+  if(req.method==='GET'&&req.url==='/api/catalog'){
+    if(role!=='viewer')return send(401,'Viewer required')
+    return send(200,catalog())
+  }
+  if(req.method==='GET'&&req.url==='/metrics'){
+    if(role!=='viewer')return send(401,'Viewer required')
+    res.setHeader('Content-Type','text/plain; version=0.0.4; charset=utf-8')
+    return res.end(metricText(report()))
+  }
   if(!demo&&req.method==='POST'&&req.url==='/api/ask'){
     if(role!=='viewer'||!config.model||req.headers['x-leasewatch']!=='ask')return send(403,'Disabled')
     if(asking)return send(429,'Busy')

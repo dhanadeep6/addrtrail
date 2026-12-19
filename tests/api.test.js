@@ -41,6 +41,14 @@ test('collector authentication, replacement, history and separation from viewer'
       assert.equal(res.status,200)
     }
     const history=(await (await call(cfg.viewer)).json()).transitions
+    for(const route of ['metrics','api/catalog']){
+      const get=key=>fetch('http://127.0.0.1:'+cfg.port+'/'+route,{headers:{authorization:'Bearer '+key}})
+      assert.equal((await get(cfg.monitor)).status,401)
+      const result=await get(cfg.viewer)
+      assert.equal(result.status,200)
+      if(route==='metrics')assert.match(await result.text(),/leasewatch_observed 1/)
+      else assert.ok((await result.json()).length>=3)
+    }
     const impact=key=>fetch('http://127.0.0.1:'+cfg.port+'/api/impact?without=agent',{headers:{authorization:'Bearer '+key}})
     assert.equal((await impact(cfg.monitor)).status,401)
     assert.equal((await (await impact(cfg.viewer)).json()).affected[0].lostRoute,true)

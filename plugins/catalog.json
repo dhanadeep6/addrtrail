@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Wired edge ports",
+    "file": "ports.json",
+    "description": "Map current access ports to MAC and IP observations."
+  },
+  {
+    "name": "Wireless clients",
+    "file": "wireless.json",
+    "description": "Map connected stations, access points and users across paginated responses."
+  },
+  {
+    "name": "RADIUS sessions",
+    "file": "radius.json",
+    "description": "Read active sessions with current interim accounting timestamps."
+  }
+]

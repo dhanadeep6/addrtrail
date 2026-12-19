@@ -7,6 +7,14 @@
 !public/*.js
 !public/*.css
 !public/*.html
+!catalog.js
+!plugins/
+!plugins/adapter.js
+!plugins/catalog.json
+!plugins/ports.json
+!plugins/wireless.json
+!plugins/radius.json
+!plugins/example.json
 !assistant.js
 !access.js
 !archive.js

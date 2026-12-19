@@ -49,7 +49,18 @@ Open [localhost:8443](http://127.0.0.1:8443) on the server. Copy the viewer toke
 
 Follow the [setup guide](docs/operations.md) for Windows DHCP, multi-site monitoring, Docker with TLS, agent installation and network profiles. The dashboard refreshes every 10 seconds. Windows address changes trigger a report with periodic polling as a fallback.
 
-## New in the v0.4 pilot
+## New in the v0.5 pilot
+
+Open **Operations** for a site-specific investigation workspace. Try **Compare** in a fresh demo to see the two sides of the Wi-Fi to Ethernet handoff. In **Digital twin**, select a reported switch or access point to see which endpoints depend on that path. No infrastructure changes are made.
+
+- Explore device passports, incident timelines, segment coverage and the health score.
+- Review floor plans, adapter traffic and DHCP lease planning suggestions.
+- Share a masked case file with a contributor and inspect it offline with **npm run case -- path/to/case.json**.
+- Try the self-service Windows checker, Prometheus gauges and bundled plugin catalog.
+
+Read the [Operations walkthrough](docs/operations-workspace.md) for the data format, privacy boundaries and setup. CSV exports mask identifiers by default.
+
+## Evidence and outage simulation
 
 **Simulate outage** compares the current evidence with a selected source type excluded. Check which user identities, routes and locations would disappear without stopping any collectors. Try it with Windows agents, then open **Investigate** and search for VPN sessions or IPv6 addresses.
 

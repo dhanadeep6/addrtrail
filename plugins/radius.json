@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "kind": "radius",
+  "path": "sessions",
+  "filters": {
+    "active": true
+  },
+  "fields": {
+    "mac": "station",
+    "ip": "framedIP",
+    "user": "login",
+    "location": "nas",
+    "seen": "updated"
+  }
+}

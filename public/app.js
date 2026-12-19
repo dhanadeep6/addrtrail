@@ -9,6 +9,8 @@ const pill=v=>'<span class="pill '+escapeText(v)+'">'+escapeText(v)+'</span>'
 function render(){
   if(!data)return
   const {demo,time,monitor,range,replay}=data
+  $('#work').hidden=!!monitor
+  if(monitor)$('#studio').close()
   $('#impact').hidden=!!monitor||!!replay
   if(monitor||replay)$('#simulation').hidden=true
   $('#ask').hidden=!!monitor
@@ -105,8 +107,8 @@ async function refresh(at){
   busy=true
   try{
     const res=await fetch(at?'/api/replay?at='+at:'/api/status',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000)})
-    if(res.status===403){$('section').hidden=true;$('dialog').close();$('#notice').textContent='A trusted client certificate is required.';return}
-    if(res.status===401){$('dialog').close();$('form').hidden=false;$('section').hidden=true;$('#notice').textContent=token?'Invalid viewer token':'';data=null;return}
+    if(res.status===403){$('#studio').close();$('section').hidden=true;$('dialog').close();$('#notice').textContent='A trusted client certificate is required.';return}
+    if(res.status===401){$('#studio').close();$('dialog').close();$('form').hidden=false;$('section').hidden=true;$('#notice').textContent=token?'Invalid viewer token':'';data=null;return}
     if(at&&!res.ok){
       $('#gap').textContent='No snapshot near that time. The current view is unchanged.'
       return
@@ -116,7 +118,7 @@ async function refresh(at){
     data=await res.json()
     $('form').hidden=true;$('section').hidden=false;$('#notice').textContent=''
     render()
-  }catch{$('dialog').close();$('#notice').textContent='Current status unavailable. Retrying shortly.';$('section').hidden=true}
+  }catch{$('#studio').close();$('dialog').close();$('#notice').textContent='Current status unavailable. Retrying shortly.';$('section').hidden=true}
   finally{busy=false}
 }
 $('form').onsubmit=e=>{e.preventDefault();token=$('form input').value;$('form input').value='';refresh()}
@@ -222,4 +224,18 @@ $('#simulate').onclick=async()=>{
       affected.slice(0,25).map(r=>'<div class="report"><b>'+escapeText(r.ip)+'</b>'+escapeText(segment(r))+'<span>'+escapeText(r.was+' → '+r.after+(r.confidence?' · '+r.confidence:''))+'</span></div>').join('')+
       '<small>'+date(time)+(affected.length>25?' · Showing first 25 changes':'')+'</small>'
   }catch{output.textContent='Comparison unavailable.'}
+}
+
+$('#work').onclick=async()=>{
+  if(!data||data.monitor)return
+  const session=data
+  try{
+    const workspace=await import('./workspace.js')
+    if(!data||data.monitor||$('#studio').open)return
+    workspace.openWorkspace($('#studio'),session,async path=>{
+      const response=await fetch(path,{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(20000)})
+      if(!response.ok)throw Error(response.status===404?'No recorded snapshot within 90 seconds. Choose another time.':'Request unavailable.')
+      return response.json()
+    },$('#site').value)
+  }catch{$('#notice').textContent='Could not open the operations workspace. Refresh and try again.'}
 }

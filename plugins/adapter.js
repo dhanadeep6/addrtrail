@@ -1,5 +1,5 @@
 import {normalize} from '../status.js'
-const allowed=['mac','ip','user','host','location','seen','link','vlan','vrf','router','switchName','ap','platform','category','description']
+const allowed=['mac','ip','user','host','location','seen','link','vlan','vrf','router','switchName','ap','platform','category','description','floor','x','y','rxBps','txBps']
 
 function lookup(item,path){
   for(const segment of path.split('.')){

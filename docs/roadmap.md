@@ -1,4 +1,4 @@
-# Leasewatch v0.4 pilot
+# Leasewatch v0.5 pilot
 
 The release numbers below refer to the requested roadmap. Some early features are already in this pilot. The project has not passed a production acceptance review.
 
@@ -69,4 +69,4 @@ Only the question and a fixed set of aggregate counts go to the model. The brows
 3. Exercise certificate rotation, backups, restore and upgrades in staging. Review logs and personal-data retention.
 4. Run **npm run pilot-load** for the isolated 10,000-address HTTP and SQLite check. Then measure sustained load with representative reader concurrency, site sizes and retention before committing to capacity targets.
 
-Promising follow-ups include a comparison of two archived snapshots, a per-site count of records depending on a single collector, and a privacy-preserving incident export that strips usernames while retaining evidence timestamps.
+See the [Operations workspace](operations-workspace.md) for snapshot comparison, segment coverage, privacy-preserving exports and current limitations.

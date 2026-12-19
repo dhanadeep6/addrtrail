@@ -24,7 +24,14 @@ export function normalize(kind, body, now) {
     const seen=r.seen ?? now
     if (!Number.isSafeInteger(seen) || seen>now+15 || seen<0) throw Error('Invalid timestamp')
     if(kind==='agent' && (typeof r.up!=='boolean'||(r.up&&!ip))) throw Error('Invalid adapter state')
-    return {...meta,mac,ip,seen,host:kind==='agent'?host:str(r.host),user:kind==='agent'?user:str(r.user),
+    const reading=(v,max=1e15)=>{
+      if(v==null||v==='')return null
+      if(!['number','string'].includes(typeof v)||!Number.isFinite(Number(v))||Number(v)<0||Number(v)>max)throw Error('Invalid measurement')
+      return Number(v)
+    }
+    const rxBps=reading(r.rxBps),txBps=reading(r.txBps)
+    const floor=str(r.floor),x=reading(r.x,100),y=reading(r.y,100)
+    return {...meta,floor,x,y,rxBps,txBps,mac,ip,seen,host:kind==='agent'?host:str(r.host),user:kind==='agent'?user:str(r.user),
       link:kind==='agent'?str(r.link):kind==='wifi'?'Wi-Fi':kind==='switch'?'Ethernet':str(r.link),
       location:str(r.location),up:kind!=='agent'||r.up,preferred:kind==='agent'&&r.up&&r.preferred===true}
   })
@@ -33,9 +40,9 @@ export function normalize(kind, body, now) {
   const scopes=[]
   if(kind==='dhcp'&&body.scopes!=null){
     if(!Array.isArray(body.scopes)||body.scopes.length>4096)throw Error('Invalid scope statistics')
-    for(const {id,used,free} of body.scopes){
+    for(const {id,used,free,leaseHours} of body.scopes){
       if(!isIPv4(id)||![used,free].every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('Invalid scope')
-      scopes.push({id,used,free})
+      scopes.push({id,used,free,leaseHours:Number.isFinite(leaseHours)&&leaseHours>0?leaseHours:null})
     }
   }
   return {kind,at:now,rows,target,scopes,platform:str(body.platform)}
@@ -93,7 +100,10 @@ function correlate(sources,now){
     const attached=exact.find(e=>e.location||e.ap||e.switchName||e.router)||port
     const metadata=agent||network||down||r
     const platform=attached?.platform||network?.platform||''
-    const row={vlan:r.vlan||'',vrf:r.vrf||'',family:r.ip.includes(':')?'IPv6':'IPv4',
+    const rate=exact.find(e=>e.kind==='agent'&&e.rxBps!=null&&e.txBps!=null)||exact.find(e=>e.rxBps!=null&&e.txBps!=null)
+    const pin=exact.find(e=>e.floor&&e.x!=null&&e.y!=null)
+    const row={floor:pin?.floor||'',x:pin?.x??null,y:pin?.y??null,rxBps:rate?.rxBps??null,txBps:rate?.txBps??null,
+      vlan:r.vlan||'',vrf:r.vrf||'',family:r.ip.includes(':')?'IPv6':'IPv4',
       path:[attached?.router,attached?.switchName,attached?.ap,attached?.location].filter(Boolean),
       adapterId:metadata.adapterId||'',category:metadata.category||network?.category||r.category||'',
       description:metadata.description||network?.description||'',...vendorHint(platform),corroborated,owner,reports,target:agent?.target||'',ip:r.ip,mac:r.mac,host:agent?.host||r.host||network?.host||down?.host||'',

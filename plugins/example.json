@@ -29,5 +29,15 @@
       },
       "label": "SW-East / 12"
     }
+  ],
+  "sessions": [
+    {
+      "active": true,
+      "station": "02:00:00:00:00:05",
+      "framedIP": "192.0.2.5",
+      "login": "sample",
+      "nas": "demo",
+      "updated": 1700000000
+    }
   ]
 }
