@@ -1,5 +1,5 @@
 import {execFileSync} from 'node:child_process'
-import {createHash} from 'node:crypto'
+import {createHash,randomUUID} from 'node:crypto'
 import {readFileSync,mkdirSync,mkdtempSync,writeFileSync} from 'node:fs'
 const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
 const commit=git('rev-parse','HEAD')
@@ -16,7 +16,7 @@ const components=files.map(file=>({
   type:'file',name:file,'bom-ref':'file:'+file,
   hashes:[{alg:'SHA-256',content:hash(execFileSync('git',['show',commit+':'+file]))}]
 }))
-const sbom={bomFormat:'CycloneDX',specVersion:'1.5',version:1,
+const sbom={serialNumber:'urn:uuid:'+randomUUID(),bomFormat:'CycloneDX',specVersion:'1.5',version:1,
   metadata:{component:{type:'application',name:pkg.name,version:pkg.version,'bom-ref':commit,
     licenses:[{license:{id:pkg.license}}],hashes:[{alg:'SHA-256',content:digest}]}},components}
 const doc=JSON.stringify(sbom,null,2)+'\n'
