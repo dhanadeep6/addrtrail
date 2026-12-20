@@ -55,9 +55,10 @@ if(!demo){
   ops.purge(now(),cache,previous)
   if(config.omitUsers)for(const s of cache.values())for(const row of s.rows)row.user=''
 }
-function saveSnapshot(id,s,snapshot){
+db.exec("CREATE UNIQUE INDEX IF NOT EXISTS move_reference ON transitions(json_extract(payload,'$.reference'))")
+function saveSnapshot(id,s,snapshot,sharedMoves){
   if(config.omitUsers)for(const row of snapshot.rows)row.user=''
-  const move=handoff(cache.get(id),snapshot)
+  const move=sharedMoves?null:handoff(cache.get(id),snapshot)
   if(move)move.site=s.site||'Default'
   db.exec('BEGIN')
   try{
@@ -65,8 +66,10 @@ function saveSnapshot(id,s,snapshot){
     const site=s.site||'Default'
     bindings.track(site,id,snapshot)
     usage.save(site,id,snapshot)
-    if(move){
-      db.prepare('INSERT INTO transitions VALUES (?,?)').run(id,JSON.stringify(move))
+    const moves=sharedMoves??(move?[move]:[])
+    if(moves.length){
+      const insert=db.prepare('INSERT OR IGNORE INTO transitions VALUES (?,?)')
+      for(const entry of moves)insert.run(id,JSON.stringify(entry))
       db.exec('DELETE FROM transitions WHERE rowid <= (SELECT max(rowid) FROM transitions)-10000')
     }
     db.exec('COMMIT')

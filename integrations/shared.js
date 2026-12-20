@@ -1,3 +1,5 @@
+import {handoff,ttl} from '../status.js'
+import {randomUUID} from 'node:crypto'
 import pg from 'pg'
 import {database} from './database.js'
 
@@ -12,7 +14,10 @@ export async function shared(options,sources,save,retentionDays){
   let last=0,ongoing=false,pruned=0
   function accept(id,revision,payload){
     if(!Object.hasOwn(sources,id)||sources[id].kind!==payload.kind||BigInt(revision)<=(revisions.get(id)??0n))return
-    save(id,sources[id],payload)
+    const {recentMoves=[],...snapshot}=payload
+    const site=sources[id].site||'Default'
+    const cutoff=Math.floor(Date.now()/1000)-ttl.agent
+    save(id,sources[id],snapshot,recentMoves.filter(m=>m.site===site&&m.at>=cutoff))
     revisions.set(id,BigInt(revision))
   }
   async function sync(){
@@ -45,6 +50,28 @@ export async function shared(options,sources,save,retentionDays){
     sync,
     status:pool.status,
     async publish(id,payload){
+      if(payload.kind==='agent'){
+        // Compare-and-swap keeps rapid handoffs ordered even when multiple nodes ingest.
+        // Retry only a confirmed revision conflict, never an ambiguous network error.
+        for(let attempt=0;attempt<5;attempt++){
+          const prior=(await pool.query('SELECT revision,payload FROM addrtrail_live WHERE cluster=$1 AND source=$2',[cluster,id])).rows[0]
+          const before=prior?.payload
+          if(before&&before.at>payload.at)throw Error('Older snapshot')
+          const site=sources[id].site||'Default'
+          const recentMoves=(before?.recentMoves||[]).filter(m=>m.at>=payload.at-ttl.agent&&m.site===site)
+          const move=before?.kind==='agent'?handoff(before,payload):null
+          if(move)recentMoves.push({...move,site,reference:randomUUID()})
+          const stored={...payload,recentMoves:recentMoves.slice(-32)}
+          const args=[cluster,id,payload.at,stored]
+          const result=prior
+            ?await pool.query('UPDATE addrtrail_live SET revision=revision+1,observed=$3,payload=$4 WHERE cluster=$1 AND source=$2 AND revision=$5 RETURNING revision',[...args,prior.revision])
+            :await pool.query('INSERT INTO addrtrail_live(cluster,source,revision,observed,payload) VALUES($1,$2,1,$3,$4) ON CONFLICT DO NOTHING RETURNING revision',args)
+          if(!result.rowCount)continue
+          accept(id,result.rows[0].revision,stored)
+          return
+        }
+        throw Error('Concurrent agent update')
+      }
       const result=await pool.query(`INSERT INTO addrtrail_live(cluster,source,revision,observed,payload)
         VALUES($1,$2,1,$3,$4) ON CONFLICT(cluster,source) DO UPDATE SET
         revision=addrtrail_live.revision+1, observed=excluded.observed, payload=excluded.payload
