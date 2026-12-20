@@ -1,15 +1,17 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {spawn} from 'node:child_process'
+import {spawn,execFileSync} from 'node:child_process'
 import {randomUUID} from 'node:crypto'
 import {once} from 'node:events'
 import {join,resolve} from 'node:path'
 import {tmpdir} from 'node:os'
-import {mkdirSync,mkdtempSync,writeFileSync,copyFileSync,rmSync} from 'node:fs'
+import {readFileSync,mkdirSync,mkdtempSync,writeFileSync,copyFileSync,rmSync} from 'node:fs'
 import {checkpoint} from '../scripts/recovery.js'
 
 test('a restored server retains the sampled address and handoff while the live server continues independently',async t=>{
   const root=mkdtempSync(join(tmpdir(),'addrtrail-drill-'))
+  const previous=process.env.ADDRTRAIL_UPGRADE_CHECK==='1'
+  const oldServer=join(root,'server.js')
   const children=[]
   t.after(async()=>{
     for(const child of children)if(child.exitCode===null&&!child.signalCode){
@@ -19,14 +21,20 @@ test('a restored server retains the sampled address and handoff while the live s
     }
     rmSync(root,{recursive:true,force:true})
   })
+  if(previous){
+    const archive=join(root,'previous.tar')
+    execFileSync('git',['archive','--format=tar','--output='+archive,'7c9b26317b93616f1dc5c6d5bc00a7a736d08d81'])
+    execFileSync('tar',['-xf','previous.tar'],{cwd:root})
+    assert.equal(JSON.parse(readFileSync(join(root,'package.json'))).version,'0.9.0')
+  }
   const viewer=randomUUID(),token=randomUUID()
   const config={port:0,viewer,sources:{laptop:{kind:'agent',site:'Test',token}}}
-  async function launch(folder,backup){
+  async function launch(folder,backup,server=resolve('server.js')){
     const cwd=join(root,folder)
     mkdirSync(join(cwd,'data'),{recursive:true})
     if(backup)copyFileSync(backup,join(cwd,'data','watch.db'))
     writeFileSync(join(cwd,'config.json'),JSON.stringify(config))
-    const child=spawn(process.execPath,[resolve('server.js')],{cwd,stdio:['ignore','pipe','inherit']})
+    const child=spawn(process.execPath,[server],{cwd,stdio:['ignore','pipe','inherit']})
     children.push(child)
     const [message]=await once(child.stdout,'data',{signal:AbortSignal.timeout(15000)})
     const base=String(message).trim().split(' ').at(-1)
@@ -38,7 +46,7 @@ test('a restored server retains the sampled address and handoff while the live s
       return response.json()
     }
   }
-  const source=await launch('primary')
+  const source=await launch('primary',null,previous?oldServer:undefined)
   const sample=n=>({host:'laptop',user:'fixture',target:'192.0.2.1',rows:[{mac:'02000000000'+n,
     ip:'192.0.2.'+n,preferred:true,up:true,link:n===1?'Wi-Fi':'Ethernet'}]})
   await source('snapshot',sample(1))
@@ -57,4 +65,11 @@ test('a restored server retains the sampled address and handoff while the live s
   assert.equal(evidence.gap,false)
   assert.equal(evidence.rows[0].link,'Wi-Fi')
   assert.deepEqual((await recovered('replay?at='+before.time)).rows,before.rows)
+  if(previous){
+    await recovered('snapshot',sample(1))
+    assert.equal((await recovered('status')).transitions.length,2)
+    const rollback=await launch('rollback',copy,oldServer)
+    assert.deepEqual((await rollback('status')).transitions,wired.transitions)
+    console.log('Verified v0.9.0 checkpoint upgrade, new writes and rollback to the preserved copy')
+  }
 })
