@@ -193,7 +193,7 @@ export function openWorkspace(dialog,source,load,site){
         (background?'<image width="800" height="400" preserveAspectRatio="none"/>':data.demo?'<path d="M10 10H790V390H10Z M10 175H210 M270 175H535 M590 175H790 M300 10V175 M550 230V390 M10 230H165 M225 230H650 M715 230H790" fill="none" stroke="#93aeb7" stroke-width="6"/>':'')+
         pins.map(([r],i)=>'<g role="button" tabindex="0" aria-label="Point '+(i+1)+'" data-pin="'+i+'" transform="translate('+Math.max(17,Math.min(783,r.x*8))+' '+Math.max(17,Math.min(383,r.y*4))+')"><circle r="16"/><text text-anchor="middle" dy="5">'+(i+1)+'</text></g>').join('')+'</svg>'
       const map=q('#planView');map.innerHTML=svg
-      if(background)map.querySelector('image').setAttribute('href',background)
+      if(background.startsWith('blob:'))map.querySelector('image').href.baseVal=background
       const show=i=>{q('#pinList').innerHTML=table(['Point','Device','IP','Attachment','Status'],pins[i].map(r=>[Number(i)+1,who(r),r.ip,r.path.join(' → '),r.state]))}
       map.onclick=map.onkeydown=e=>{
         const pin=e.target.closest('[data-pin]')
