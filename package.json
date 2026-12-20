@@ -1,12 +1,13 @@
 {
   "name": "addrtrail",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "private": true,
   "license": "MIT",
   "type": "module",
   "repository": "github:dhanadeep6/addrtrail",
   "scripts": {
     "readiness": "node scripts/readiness.js",
+    "endpoint-check": "node scripts/endpoint-check.js",
     "promotion-check": "node integrations/promotion-check.js",
     "gateway": "node integrations/gateway.js",
     "agents": "node scripts/agents.js",
