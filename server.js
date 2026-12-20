@@ -146,7 +146,7 @@ function report(time=now(),replay=false,without=''){
   return {demo,time,cases,deviations,baseline:!!expected,retentionDays:config.retentionDays,health,rows,events,transitions,scopes,range,replay,activity,ai:!!config.model,certificate:!!config.clientCA}
 }
 if(config.incidentRoutes?.length)setInterval(()=>alerts.drain(now()).catch(()=>console.error('Incident queue unavailable')),5000).unref()
-if(!demo)setInterval(()=>{try{report()}catch{console.error('Snapshot processing failed. Check database availability.')}},15000).unref()
+if(!demo)setInterval(()=>{if(cluster&&!cluster.healthy())return;try{report()}catch{console.error('Snapshot processing failed. Check database availability.')}},15000).unref()
 async function handle(req,res){
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('Referrer-Policy','no-referrer')
@@ -209,7 +209,9 @@ async function handle(req,res){
     if(role!=='viewer')return send(401,'Viewer required')
     res.setHeader('Content-Type','text/plain; version=0.0.4; charset=utf-8')
     const metrics=metricText(report()),{queued,failed}=alerts.stats()
-    return res.end(metrics+'leasewatch_notifications_queued '+queued+'\nleasewatch_notifications_failed '+failed+'\n')
+    const pg=cluster?.status()
+    const backend=pg?'addrtrail_database_endpoint '+pg.endpoint+'\naddrtrail_database_failovers_total '+pg.failovers+'\n':''
+    return res.end(metrics+backend+'leasewatch_notifications_queued '+queued+'\nleasewatch_notifications_failed '+failed+'\n')
   }
   if(!demo&&req.method==='POST'&&req.url==='/api/ask'){
     if(role!=='viewer'||!config.model||req.headers['x-leasewatch']!=='ask')return send(403,'Disabled')

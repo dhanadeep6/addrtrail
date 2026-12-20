@@ -1,14 +1,10 @@
 import pg from 'pg'
-import {readFileSync} from 'node:fs'
+import {database} from './database.js'
 
 export async function shared(options,sources,save,retentionDays){
-  const {host,port=5432,database,user,passwordEnv,ca,cluster}=options
-  const password=process.env[passwordEnv]
-  if(!password||!host||!database||!user||!cluster||typeof cluster!=='string')throw Error('Incomplete PostgreSQL settings')
-  const local=['127.0.0.1','::1'].includes(host)
-  const pool=new pg.Pool({host,port,database,user,password,max:5,connectionTimeoutMillis:4000,query_timeout:8000,
-    ssl:local&&options.localPlaintext===true?false:{rejectUnauthorized:true,...(ca?{ca:readFileSync(ca)}:{})}})
-  pool.on('error',()=>console.error('PostgreSQL connection unavailable'))
+  const {cluster}=options
+  if(typeof cluster!=='string'||!cluster)throw Error('Specify a cluster name')
+  const pool=await database(options,pg.Pool)
   await pool.query(`CREATE TABLE IF NOT EXISTS addrtrail_live(
     cluster text NOT NULL, source text NOT NULL, revision bigint NOT NULL, observed bigint NOT NULL,
     payload jsonb NOT NULL, PRIMARY KEY(cluster,source))`)
@@ -23,6 +19,7 @@ export async function shared(options,sources,save,retentionDays){
     if(ongoing)return
     ongoing=true
     try{
+      await pool.select()
       const now=Math.floor(Date.now()/1000)
       if(retentionDays&&now-pruned>=60){
         await pool.query('DELETE FROM addrtrail_live WHERE cluster=$1 AND observed<$2',[cluster,now-retentionDays*86400])
@@ -38,7 +35,7 @@ export async function shared(options,sources,save,retentionDays){
         for(const r of batch.rows)accept(r.source,r.revision,r.payload)
       }
       last=Date.now()
-    }finally{ongoing=false}
+    }catch(error){last=0;throw error}finally{ongoing=false}
   }
   await sync()
   const interval=setInterval(()=>sync().catch(()=>console.error('Shared snapshot sync unavailable')),2000)
@@ -46,6 +43,7 @@ export async function shared(options,sources,save,retentionDays){
   return {
     healthy:()=>Date.now()-last<12000,
     sync,
+    status:pool.status,
     async publish(id,payload){
       const result=await pool.query(`INSERT INTO addrtrail_live(cluster,source,revision,observed,payload)
         VALUES($1,$2,1,$3,$4) ON CONFLICT(cluster,source) DO UPDATE SET
@@ -54,6 +52,6 @@ export async function shared(options,sources,save,retentionDays){
       if(!result.rowCount)throw Error('Older snapshot')
       accept(id,result.rows[0].revision,payload)
     },
-    async close(){clearInterval(interval);await pool.end()}
+    async close(){clearInterval(interval);await pool.close()}
   }
 }

@@ -51,6 +51,9 @@ jobs:
           node-version: 24
       - run: npm ci --prefix integrations --ignore-scripts --no-fund --no-audit
       - run: node integrations/login-check.js
+      - run: node integrations/database-check.js
+        env:
+          TRIAL_PASSWORD: addrtrail-synthetic-only
       - run: node integrations/cluster-check.js
         env:
           TRIAL_PASSWORD: addrtrail-synthetic-only
