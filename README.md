@@ -1,11 +1,11 @@
 # AddrTrail
 
-Previously Leasewatch. For an existing checkout run `git remote set-url origin https://github.com/dhanadeep6/addrtrail.git`. Keep the existing data directory, LEASEWATCH_* settings, Windows task and Prometheus names. When upgrading with Compose, reuse the original project name to keep the same volumes.
+**See which IP a laptop is using when DHCP still lists both Wi-Fi and Ethernet.**
 
 [![Test](https://github.com/dhanadeep6/addrtrail/actions/workflows/test.yml/badge.svg)](https://github.com/dhanadeep6/addrtrail/actions/workflows/test.yml)
 [Validation labs and deployment](docs/validation.md) · [MIT license](LICENSE) · [Collector setup](docs/operations.md) · [Security](SECURITY.md)
 
-**Which IP is this laptop using now?** AddrTrail combines Windows DHCP leases, switch ports, wireless sessions and optional Windows agent reports in a self-hosted IPv4 and IPv6 dashboard. It never changes a lease.
+AddrTrail combines Windows DHCP leases, switch ports, wireless sessions and optional Windows agent reports in a self-hosted IPv4 and IPv6 dashboard. It never changes a lease.
 
 | Example laptop | DHCP record | Endpoint evidence | Result |
 | --- | --- | --- | --- |
@@ -13,6 +13,10 @@ Previously Leasewatch. For an existing checkout run `git remote set-url origin h
 | FIN-014 over Ethernet | 10.20.4.102 | Selected for 10.20.0.10 | Preferred route |
 
 Click either IP to inspect the source timestamps, linked adapters and recent handoffs. A lease alone is unconfirmed. A preferred route is destination-specific. Reports do not prove who generated individual packets.
+
+![AddrTrail demo showing Fin-014 on Ethernet with its Wi-Fi address marked disconnected](docs/dashboard.png)
+
+**Pilot release** · [Download v0.11.0](https://github.com/dhanadeep6/addrtrail/releases/tag/v0.11.0) · [Try the demo](#try-the-demo) · [Contribute](CONTRIBUTING.md)
 
 ## Try the demo
 
@@ -34,6 +38,23 @@ Choose **one** launch method and open [localhost:8787](http://127.0.0.1:8787). S
 
 No npm install, AI model or cloud account is required. If port 8787 is busy, use **node server.js --demo 8788** or set DEMO_PORT for Compose.
 
+### Your first investigation
+
+1. Search for **Fin-014**. Open **10.20.4.102** and check which sources saw the wired connection.
+2. Open **10.20.4.101**. Find the evidence that explains why Wi-Fi is disconnected even though its lease remains.
+3. Open **Handoffs** to see the change over time. Try **Simulate outage** to see how missing evidence affects the dashboard.
+
+## Help improve AddrTrail
+
+If the demo solves a problem you recognize, **star this repository** so you can find it again. For release updates, use **Watch → Custom → Releases**.
+
+| I want to… | Start here |
+| --- | --- |
+| Report a confusing result or request an integration | [Open an issue with synthetic data](https://github.com/dhanadeep6/addrtrail/issues/new/choose) |
+| Add a controller or switch mapping | [Plugin contribution guide](CONTRIBUTING.md#publish-a-mapping-in-the-plugin-catalog) |
+| Test a real handoff privately | [Field validation guide](docs/validation.md#verify-a-real-handoff) |
+| Evaluate the pilot for my team | [Readiness checklist](docs/readiness.md) |
+
 ## Guided local setup
 
 Run **npm run wizard** and open the one-time local link printed by the terminal. Choose the site, add the collectors you have and save. Start the dashboard with **npm start**. The wizard adds sources without replacing existing names or displaying tokens. Close the terminal with Ctrl+C to cancel. See the [v0.3 feature guide](docs/explore.md) for replay, plugins and backup.
@@ -50,6 +71,15 @@ npm start
 Open [localhost:8443](http://127.0.0.1:8443) on the server. Copy the viewer token from the locally generated **config.json** into the sign-in field. The monitor token only shows source health, including source names. A new live instance starts empty. Keep the file private. Configure trusted HTTPS before connecting remote clients.
 
 Follow the [setup guide](docs/operations.md) for Windows DHCP, multi-site monitoring, Docker with TLS, agent installation and network profiles. The dashboard refreshes every 10 seconds. Windows address changes trigger a report with periodic polling as a fallback.
+
+## What's new in v0.11
+
+[Run the validation labs](docs/validation.md) for simulated handoffs, Keycloak login, PostgreSQL failover and endurance testing. The guide also covers Entra discovery, deployment checks and fleet monitoring. Physical hardware, live tenant policy, production fencing and independent review still need field validation.
+
+<details>
+<summary>Earlier releases and upgrade notes</summary>
+
+Previously Leasewatch. For an existing checkout run `git remote set-url origin https://github.com/dhanadeep6/addrtrail.git`. Keep the existing data directory, LEASEWATCH_* settings, Windows task and Prometheus names. When upgrading with Compose, reuse the original project name to keep the same volumes.
 
 ## AddrTrail v0.10 validation pilot
 
@@ -80,6 +110,8 @@ The inventory covers tracked source files. Supply Node.js, optional external pro
 ## v0.6 pilot
 
 Use **Operations → IP investigation** to inspect a saved address and **Operational checks** to see incident evidence and source drift. The [deployment and recovery guide](docs/readiness.md) covers directory exports, privacy, secondary delivery, fleet health, audit logs, offline bundles and restore drills.
+
+</details>
 
 ## Operations workspace
 
