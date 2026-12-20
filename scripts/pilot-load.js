@@ -1,14 +1,14 @@
 import {spawn,execFileSync} from 'node:child_process'
 import {once} from 'node:events'
-import {mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
+import {statSync,mkdtempSync,readFileSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {resolve,join} from 'node:path'
 import assert from 'node:assert/strict'
 
 // A fixed local workload with simulated leases. No external URL or credentials.
-const cwd=mkdtempSync(join(tmpdir(),'leasewatch-pilot-'))
 const seconds=Number(process.argv[2]||0),readers=Number(process.argv[3]||2)
-if(!Number.isInteger(seconds)||seconds<0||seconds>86400||!Number.isInteger(readers)||readers<1||readers>16)throw Error('Specify 0–86400 seconds and 1–16 readers')
+if(!Number.isInteger(seconds)||seconds<0||seconds>604800||!Number.isInteger(readers)||readers<1||readers>16)throw Error('Specify 0–604800 seconds and 1–16 readers')
+const cwd=mkdtempSync(join(tmpdir(),'addrtrail-pilot-'))
 let server
 try{
   execFileSync(process.execPath,[resolve('configure.js'),'dhcp:HQ','switch:SW'],{cwd})
@@ -37,7 +37,20 @@ try{
   assert.equal(replay.rows.length,10000)
   if(seconds){
     const end=performance.now()+seconds*1000
-    const timings=[]
+    let requests=0,writes=0,maxms=0,next=performance.now()+60000
+    const bins=new Map()
+    function summary(complete){
+      const percentile=p=>{
+        let count=0
+        for(const value of [...bins.keys()].sort((a,b)=>a-b)){
+          count+=bins.get(value)
+          if(count>=p*requests)return value
+        }
+      }
+      console.log(JSON.stringify({complete,seconds,elapsed:Math.round(seconds+(performance.now()-end)/1000),
+        readers,requests,writes,p50ms:percentile(.5),p95ms:percentile(.95),maxms,
+        databaseBytes:statSync(join(cwd,'data','watch.db')).size}))
+    }
     async function worker(index){
       while(performance.now()<end){
         const start=performance.now()
@@ -46,6 +59,7 @@ try{
             const res=await fetch(base+'/api/snapshot',{method:'POST',headers:{authorization:'Bearer '+src.token},body:JSON.stringify({rows}),signal:AbortSignal.timeout(60000)})
             assert.equal(res.status,200)
             assert.equal((await res.json()).accepted,rows.length)
+            writes++
           }
           await new Promise(resolve=>setTimeout(resolve,3000))
         }else{
@@ -54,14 +68,16 @@ try{
           const data=await res.json()
           assert.equal(data.rows.length,rows.length)
           assert.ok(data.rows.every(r=>r.state==='Observed'&&r.leased))
-          timings.push(Math.round(performance.now()-start))
+          const ms=Math.round(performance.now()-start)
+          requests++
+          maxms=Math.max(ms,maxms)
+          bins.set(ms,1+(bins.get(ms)||0))
+          if(performance.now()>=next){summary(false);next=performance.now()+60000}
         }
       }
     }
     await Promise.all(Array.from({length:readers+1},(_,i)=>worker(i)))
-    timings.sort((a,b)=>a-b)
-    const percentile=p=>timings[Math.ceil(p*timings.length)-1]
-    console.log(JSON.stringify({seconds,readers,requests:timings.length,p50ms:percentile(.5),p95ms:percentile(.95),maxms:timings.at(-1)}))
+    summary(true)
   }
   console.log('Validated 10,000 synthetic lease and switch pairs with SQLite and local HTTP.')
 }finally{
