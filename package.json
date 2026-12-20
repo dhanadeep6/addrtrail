@@ -28,6 +28,7 @@
     "benchmark": "node scripts/benchmark.js",
     "directory": "node scripts/directory.js",
     "baseline": "node scripts/baseline.js",
+    "deploy": "node scripts/deploy.js",
     "fleet": "node scripts/fleet.js",
     "lab": "node scripts/lab.js",
     "restore": "node scripts/restore.js",
