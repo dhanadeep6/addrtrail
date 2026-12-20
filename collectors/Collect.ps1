@@ -7,10 +7,13 @@ param(
     [string]$Token=$env:LEASEWATCH_TOKEN,
     [int]$Interval=30,
     [switch]$Once,
-    [switch]$Preview
+    [switch]$Preview,
+    [uri]$BackupServer
 )
 $ErrorActionPreference='Stop'
 if ($Server.Scheme -ne 'https' -and !$Server.IsLoopback) { throw 'Use HTTPS' }
+$destination=$Server
+if ($BackupServer -and ($Server.Scheme -ne 'https' -or $BackupServer.Scheme -ne 'https' -or $BackupServer.UserInfo -or $BackupServer.Query -or $BackupServer.Fragment -or $BackupServer.AbsolutePath -ne '/' -or $Server.Authority -eq $BackupServer.Authority)) { throw 'Specify distinct HTTPS gateways for the same cluster' }
 if (!$Token -and !$Preview -and $Mode -eq 'Agent' -and (Test-Path (Join-Path $PSScriptRoot 'agent.token'))) {
     $Token=(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'agent.token') -Raw).Trim()
 }
@@ -84,7 +87,7 @@ function Get-EndpointSnapshot {
             $rows=@($rows)+@(@{adapterId='VPN-'+$addr.InterfaceAlias;category='VPN';link='VPN';up=$true;ip=$addr.IPAddress;preferred=($addr.IPAddress -eq $best.IPAddress -and $addr.InterfaceIndex -eq $best.InterfaceIndex)})
         }
     }
-    @{agentVersion='0.8.0';target=$Target;host=$env:COMPUTERNAME;user=(Get-CimInstance Win32_ComputerSystem).UserName;rows=@($rows)}
+    @{agentVersion='0.9.0';target=$Target;host=$env:COMPUTERNAME;user=(Get-CimInstance Win32_ComputerSystem).UserName;rows=@($rows)}
 }
 
 function Get-LeaseSnapshot {
@@ -189,7 +192,16 @@ do {
         }
         $json=ConvertTo-Json -InputObject $body -Depth 5 -Compress
         if ($Preview) { $json; break }
-        Invoke-RestMethod -Uri ([uri]::new($Server,'/api/snapshot')) -Method Post -MaximumRedirection 0 -Headers @{Authorization="Bearer $Token"} -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json)) -TimeoutSec 20
+        try {
+            Invoke-RestMethod -Uri ([uri]::new($destination,'/api/snapshot')) -Method Post -MaximumRedirection 0 -Headers @{Authorization="Bearer $Token"} -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json)) -TimeoutSec 20
+        } catch {
+            $status=[int]$_.Exception.Response.StatusCode
+            if ($BackupServer -and !$Once -and ($status -eq 0 -or $status -ge 500)) {
+                if ($destination -eq $Server) { $destination=$BackupServer } else { $destination=$Server }
+                Write-Warning 'Gateway unavailable. Switching the next fresh sample to the other gateway.'
+            }
+            throw
+        }
     } catch {
         if ($Once -or $Preview) { throw }
         Write-Warning $_.Exception.Message

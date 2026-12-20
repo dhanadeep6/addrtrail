@@ -20,6 +20,20 @@ try {
     $profile | ConvertTo-Json | Set-Content ($temp.FullName+'.json')
     $result=./collectors/Collect.ps1 -Server http://localhost -Mode Network -Profile ($temp.FullName+'.json') -Preview | ConvertFrom-Json
     if ($result.rows.Count -ne 1 -or $result.rows[0].ip -ne '10.20.4.102') {throw 'CSV filter failed'}
+    $trial=@{Server='https://primary.example';BackupServer='https://standby.example';Mode='Network';Token='synthetic';Profile=$temp.FullName+'.json'}
+    $calls=[Collections.Generic.List[string]]::new()
+    function Invoke-RestMethod {
+        param($Uri,$Method,$MaximumRedirection,$Headers,$ContentType,$Body,$TimeoutSec)
+        $ip=([Text.Encoding]::UTF8.GetString($Body) | ConvertFrom-Json).rows[0].ip
+        $calls.Add($Uri.Host+' '+$ip)
+        if ($calls.Count -eq 1) {throw 'Simulated disconnect'}
+    }
+    function Start-Sleep {
+        if ($calls.Count -ne 1) {throw 'End of exercise'}
+        (Get-Content collectors/ports.csv) -replace '10.20.4.102','10.20.4.103' | Set-Content $temp.FullName
+    }
+    try { ./collectors/Collect.ps1 @trial } catch { if ($_.Exception.Message -ne 'End of exercise') {throw} }
+    if (($calls -join ',') -ne 'primary.example 10.20.4.102,standby.example 10.20.4.103') {throw 'Expected only a fresh sample on failover'}
 } finally {
     Remove-Item -LiteralPath $temp.FullName,($temp.FullName+'.json') -ErrorAction SilentlyContinue
 }
