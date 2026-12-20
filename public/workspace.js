@@ -87,6 +87,7 @@ export function openWorkspace(dialog,source,load,site){
   function controls(){
     pane.innerHTML=heading('Operational checks','First evidence is saved when a condition appears. Cleared conditions remain in the log. Times refer to server detection.')+
       (data.replay?empty('Return to live mode to check the current policy and log.'):
+      (data.database?line('PostgreSQL','Endpoint '+data.database.endpoint+' · '+data.database.failovers+' route changes since startup'):'')+
       line('Retention',data.retentionDays?data.retentionDays+' days maximum for stored samples and events':'Count limits apply. No time limit configured for all records.')+
       '<h3>Collector configuration drift</h3>'+
       (!data.baseline?empty('Create a reviewed source baseline with npm run baseline and configure baselineFile.'):
