@@ -9,6 +9,8 @@ import assert from 'node:assert/strict'
 const seconds=Number(process.argv[2]||0),readers=Number(process.argv[3]||2)
 if(!Number.isInteger(seconds)||seconds<0||seconds>604800||!Number.isInteger(readers)||readers<1||readers>16)throw Error('Specify 0–604800 seconds and 1–16 readers')
 const cwd=mkdtempSync(join(tmpdir(),'addrtrail-pilot-'))
+const paced=process.argv.includes('--paced')
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 let server
 try{
   execFileSync(process.execPath,[resolve('configure.js'),'dhcp:HQ','switch:SW'],{cwd})
@@ -37,6 +39,7 @@ try{
   assert.equal(replay.rows.length,10000)
   if(seconds){
     const end=performance.now()+seconds*1000
+    let checkpoint=0
     let requests=0,writes=0,maxms=0,next=performance.now()+60000
     const bins=new Map()
     function summary(complete){
@@ -47,9 +50,20 @@ try{
           if(count>=p*requests)return value
         }
       }
-      console.log(JSON.stringify({complete,seconds,elapsed:Math.round(seconds+(performance.now()-end)/1000),
+      const elapsed=Math.floor(seconds+(performance.now()-end)/1000)
+      const stats={complete,seconds,elapsed,started:new Date(Date.now()-elapsed*1000).toISOString(),paced,
         readers,requests,writes,p50ms:percentile(.5),p95ms:percentile(.95),maxms,
-        databaseBytes:statSync(join(cwd,'data','watch.db')).size}))
+        databaseBytes:statSync(join(cwd,'data','watch.db')).size}
+      if(process.platform==='linux'){
+        const proc=readFileSync('/proc/'+server.pid+'/status','utf8')
+        stats.serverRSSKiB=Number(proc.match(/VmRSS:\s+(\d+)/)?.[1])
+        stats.serverPeakKiB=Number(proc.match(/VmHWM:\s+(\d+)/)?.[1])
+      }
+      console.log(JSON.stringify(stats))
+      for(const hours of [72,168])if(elapsed>=hours*3600&&checkpoint<hours){
+        console.log(JSON.stringify({...stats,checkpointHours:hours}))
+        checkpoint=hours
+      }
     }
     async function worker(index){
       while(performance.now()<end){
@@ -61,7 +75,7 @@ try{
             assert.equal((await res.json()).accepted,rows.length)
             writes++
           }
-          await new Promise(resolve=>setTimeout(resolve,3000))
+          await sleep(Math.min(paced?30000:3000,Math.max(0,end-performance.now())))
         }else{
           const res=await fetch(base+'/api/status',{headers:{authorization:'Bearer '+config.viewer},signal:AbortSignal.timeout(60000)})
           assert.equal(res.status,200)
@@ -73,6 +87,7 @@ try{
           maxms=Math.max(ms,maxms)
           bins.set(ms,1+(bins.get(ms)||0))
           if(performance.now()>=next){summary(false);next=performance.now()+60000}
+          if(paced)await sleep(Math.min(15000,Math.max(0,end-performance.now())))
         }
       }
     }

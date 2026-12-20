@@ -25,3 +25,7 @@
 !integrations/
 !integrations/*.js
 !integrations/package*.json
+!configure.js
+!configuration.js
+!scripts/
+!scripts/pilot-load.js

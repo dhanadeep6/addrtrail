@@ -1,0 +1,15 @@
+services:
+  endurance:
+    build: .
+    command: ["node","scripts/pilot-load.js","${SOAK_SECONDS:-604800}","3","--paced"]
+    network_mode: none
+    cpus: 1.0
+    mem_limit: 1024m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "2"
