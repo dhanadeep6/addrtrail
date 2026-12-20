@@ -1,6 +1,15 @@
 # Contributing
 
-Run npm test and pwsh -File tests/collectors.ps1 before opening a pull request.
+## Your first contribution
+
+Try the [demo](README.md#try-the-demo) with Node.js 24. No network hardware or production credentials are needed.
+
+- **Documentation** — follow the first investigation and improve a step that confused you. Check changed links and commands.
+- **Tests** — run `npm run network-lab` and read [the five cases](labs/network.js). Add a synthetic case for a handoff you want to cover.
+- **Hardware** — use the [field checklist](docs/validation.md#verify-a-real-handoff) privately. Share only a synthetic reproduction.
+
+Fork the project, create a topic branch and open a pull request against main. Explain the problem and the expected result. For code changes run `npm test` and `pwsh -File tests/collectors.ps1`. Tell reviewers if your environment cannot run a check.
+
 Use invented hosts, addresses and credentials. Add a regression test for each behavior change.
 New vendor profiles should explain which API or export provides evidence, how stale entries are excluded and how to handle pagination.
 Do not submit live network records or tokens.
