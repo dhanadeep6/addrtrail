@@ -1,4 +1,6 @@
-# AddrTrail v0.9 pilot
+# AddrTrail v0.10 pilot
+
+See [validation drills](validation.md) for route evidence, database promotion and upgrade tests.
 
 Read the [enterprise guide](enterprise.md) for the current pilot. See [Notifications](notifications.md) for external delivery and the README for source provenance. See [Operational readiness](readiness.md) for the v0.6 features and remaining acceptance criteria.
 
