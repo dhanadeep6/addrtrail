@@ -1,4 +1,4 @@
-import {health,coverage,group,deviceKey,networkKey,timeline,scenario,dependencies,traffic,findings,compare,privateCase,leaseAdvice} from './ops.js'
+import {verifyHandoffs,handoffSummary,health,coverage,group,deviceKey,networkKey,timeline,scenario,dependencies,traffic,findings,compare,privateCase,leaseAdvice} from './ops.js'
 
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const date=t=>new Date(t*1000).toLocaleString()
@@ -121,10 +121,16 @@ export function openWorkspace(dialog,source,load,site){
       try{
         const a=await read(q('#fromTime').value),b=q('#toTime').value?await read(q('#toTime').value):data
         if(b.time<=a.time)throw Error('Choose two different samples in chronological order.')
-        const changes=compare(a,b)
+        const changes=compare(a,b),checks=verifyHandoffs(a,b)
+        const panel=checks.length?heading('Wi-Fi to Ethernet verification','These checks compare the same enrolled device and route destination. A controller or switch must confirm the IP and MAC together.')+
+          table(['Device','Before','Preferred now','Original Wi-Fi','Fresh lease','Controller','Switch','Result'],checks.map(c=>[
+            network(c.wifi)+' / '+who(c.wifi),c.wifi.ip,c.wired?.ip,c.previous?.state||'Missing',c.checks.lease?'Yes':'Unknown',
+            c.checks.controller?'IP confirmed':'Unconfirmed',c.checks.switchPort?'IP confirmed':'Unconfirmed',c.verdict]))+
+          '<button id="saveHandoff">Save counts only</button>':''
         const status=r=>r?[r.state,r.user,r.link,r.location,r.confidence,r.preferred?'Preferred':''].filter(Boolean).join(' · '):'Absent'
-        output.innerHTML=heading(changes.length+' changed records',date(a.time)+' → '+date(b.time))+
+        output.innerHTML=panel+heading(changes.length+' changed records',date(a.time)+' → '+date(b.time))+
           table(['Segment','Address','Before','After','Changed fields'],changes.map(c=>[network(c.after||c.before),(c.after||c.before).ip,status(c.before),status(c.after),c.fields.join(', ')]))
+        if(checks.length)output.querySelector('#saveHandoff').onclick=()=>download(handoffSummary(checks,data.demo),'addrtrail-handoffs.json')
       }catch(err){output.textContent=err.message}
       finally{e.target.disabled=false}
     }

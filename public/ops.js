@@ -137,3 +137,42 @@ export function metricText(data){
     leasewatch_scopes_at_risk:data.scopes.filter(s=>s.fresh&&s.hours!=null&&s.hours<=24).length})
     .map(([name,count])=>'# TYPE '+name+' gauge\n'+name+' '+count+'\n').join('')
 }
+
+// Compare enrolled identities only. A shared hostname, port or MAC is insufficient.
+export function verifyHandoffs(before,after){
+  if(!(before.time<after.time))throw Error('Choose two different samples in chronological order.')
+  const old=group(before.rows.filter(r=>r.owner&&r.preferred&&r.state==='Observed'),deviceKey)
+  const current=group(after.rows.filter(r=>r.owner),deviceKey)
+  const results=[]
+  for(const [key,prior] of old){
+    if(prior.length!==1||!/^wi[- ]?fi$|^wireless$/i.test(prior[0].link))continue
+    const wifi=prior[0],rows=current.get(key)||[]
+    const preferred=rows.filter(r=>r.preferred&&r.state==='Observed')
+    const wired=preferred.length===1?preferred[0]:null
+    const previous=rows.find(r=>rowId(r)===rowId(wifi))
+    if(wired&&rowId(wired)===rowId(wifi))continue
+    const route=!!(wired&&wifi.target&&wifi.target===wired.target&&wifi.mac&&wired.mac&&wifi.mac!==wired.mac&&
+      /^ethernet$|^wired$/i.test(wired.link)&&wifi.sources.includes('agent')&&wired.sources.includes('agent'))
+    const paired=(row,kind)=>!!row?.reports?.some(e=>e.kind===kind&&e.exact===true)
+    const checks={
+      route,
+      controller:paired(wifi,'wifi'),
+      switchPort:paired(wired,'switch'),
+      lease:!!previous?.sources.includes('dhcp')&&!!previous.leased,
+      disconnected:previous?.state==='Disconnected'&&!previous.user&&!previous.preferred&&previous.sources.includes('agent')
+    }
+    const verdict=previous?.state==='Conflict'?'Conflicting evidence':!route?'Route unverified':
+      previous?.state==='Observed'?'Both links observed':Object.values(checks).every(Boolean)?'Handoff corroborated':'Route changed'
+    results.push({wifi,wired,previous,checks,verdict})
+  }
+  return results
+}
+
+export function handoffSummary(results,demo){
+  const count=check=>results.filter(check).length
+  return {format:'addrtrail-handoffs-1',demo:!!demo,candidates:results.length,
+    routes:count(r=>r.checks.route),corroborated:count(r=>r.verdict==='Handoff corroborated'),
+    disputed:count(r=>r.verdict==='Conflicting evidence'),bothObserved:count(r=>r.verdict==='Both links observed'),
+    retainedDown:count(r=>r.checks.lease&&r.checks.disconnected),
+    wirelessEvidence:count(r=>r.checks.controller),wiredEvidence:count(r=>r.checks.switchPort)}
+}

@@ -101,7 +101,7 @@ function correlate(sources,now){
     const state=owners.size>1||match&&otherIP?'Conflict':match?(down||identities.size>1?'Conflict':'Observed'):down?'Disconnected':port?'MAC only':'Unconfirmed'
     const owner=owners.size===1?[...owners][0]:''
     const reports=[...(r.leased?[{kind:'dhcp',source:r.source,seen:r.seen,detail:r.stale?'Old lease snapshot':'Lease recorded'}]:[]),
-      ...all.filter(e=>!e.ip||e.ip===r.ip||e.kind==='agent').map(e=>({source:e.source,kind:e.kind,seen:e.seen,
+      ...all.filter(e=>!e.ip||e.ip===r.ip||e.kind==='agent').map(e=>({source:e.source,kind:e.kind,seen:e.seen,exact:!!(e.up&&e.ip===r.ip),
         detail:!e.up?'Adapter down':!e.ip?'MAC only':e.ip+(e.preferred?' preferred':'')+(e.location?' · '+e.location:'')}))]
     const corroborated=new Set(exact.map(e=>e.kind)).size>=2
     const attached=exact.find(e=>e.location||e.ap||e.switchName||e.router)||port
