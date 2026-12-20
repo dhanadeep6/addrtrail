@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "kind": "wifi",
+  "filters": {"status":"Online","recentDeviceConnection":"Wireless"},
+  "fields": {"mac":"mac","ip":"ip","ap":"recentDeviceName","seen":"lastSeen","vlan":"vlan"}
+}

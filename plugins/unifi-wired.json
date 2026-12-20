@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "kind": "switch",
+  "path": "data",
+  "filters": {"is_wired":true},
+  "fields": {"mac":"mac","ip":"ip","switchName":"sw_mac","location":"sw_port","seen":"last_seen"}
+}

@@ -21,6 +21,7 @@ jobs:
           ADDRTRAIL_UPGRADE_CHECK: "1"
       - run: npm run catalog
       - run: npm run lab
+      - run: npm run network-lab
       - run: npm run offline
       - run: node --check public/workspace.js
       - run: node --check public/app.js
