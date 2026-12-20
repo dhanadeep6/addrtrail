@@ -3,7 +3,7 @@
 Previously Leasewatch. For an existing checkout run `git remote set-url origin https://github.com/dhanadeep6/addrtrail.git`. Keep the existing data directory, LEASEWATCH_* settings, Windows task and Prometheus names. When upgrading with Compose, reuse the original project name to keep the same volumes.
 
 [![Test](https://github.com/dhanadeep6/addrtrail/actions/workflows/test.yml/badge.svg)](https://github.com/dhanadeep6/addrtrail/actions/workflows/test.yml)
-[MIT license](LICENSE) · [Collector setup](docs/operations.md) · [Security](SECURITY.md)
+[Validation labs and deployment](docs/validation.md) · [MIT license](LICENSE) · [Collector setup](docs/operations.md) · [Security](SECURITY.md)
 
 **Which IP is this laptop using now?** AddrTrail combines Windows DHCP leases, switch ports, wireless sessions and optional Windows agent reports in a self-hosted IPv4 and IPv6 dashboard. It never changes a lease.
 
