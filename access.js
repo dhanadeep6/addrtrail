@@ -16,6 +16,7 @@ export function validateReaders(config){
       if(!Array.isArray(sites)||!sites.length||sites.some(site=>typeof site!=='string'||!site.trim()))throw Error('Specify allowed sites')
     }
   }
+  if(config.requireClientCertificate!==undefined&&(typeof config.requireClientCertificate!=='boolean'||!config.clientCA))throw Error('Client certificate policy requires clientCA and a boolean')
   if(!config.clientCA)return
   if(!config.cert||!config.key||!config.readers||!Object.values(config.readers).includes('viewer'))throw Error('Certificate mode requires TLS and at least one viewer')
   for(const [fingerprint,role] of Object.entries(config.readers)){

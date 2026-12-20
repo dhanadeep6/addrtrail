@@ -19,7 +19,8 @@ test('HTTPS verifies reader certificates and rejects shared viewer tokens in cer
     run('req','-newkey','rsa:2048','-nodes','-keyout','user.key','-out','user.csr','-subj','/CN=operator')
     run('x509','-req','-in','user.csr','-CA','cert.pem','-CAkey','key.pem','-CAcreateserial','-days','1','-out','user.pem')
     const fingerprint=new X509Certificate(read('user.pem')).fingerprint256
-    const cfg={cert:'cert.pem',key:'key.pem',clientCA:'cert.pem',readers:{[fingerprint]:'viewer'},port:0,viewer:'v'.repeat(64)}
+    for(const requireClientCertificate of [false,true]){
+    const cfg={requireClientCertificate,cert:'cert.pem',key:'key.pem',clientCA:'cert.pem',readers:{[fingerprint]:'viewer'},port:0,viewer:'v'.repeat(64)}
     writeFileSync(join(cwd,'config.json'),JSON.stringify(cfg))
     const child=spawn(process.execPath,[resolve('server.js')],{cwd})
     try{
@@ -28,9 +29,11 @@ test('HTTPS verifies reader certificates and rejects shared viewer tokens in cer
       function status(opts){
         return new Promise((ok,fail)=>get(url,{ca:read('cert.pem'),agent:false,...opts},r=>{r.resume();ok(r.statusCode)}).on('error',fail))
       }
-      assert.equal(await status({headers:{authorization:'Bearer '+cfg.viewer}}),403)
+      if(requireClientCertificate)await assert.rejects(status({}))
+      else assert.equal(await status({headers:{authorization:'Bearer '+cfg.viewer}}),403)
       assert.equal(await status({cert:read('user.pem'),key:read('user.key')}),200)
     }finally{
       if(child.exitCode===null){const done=once(child,'exit');child.kill();await done}
+    }
     }
   })

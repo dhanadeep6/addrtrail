@@ -35,8 +35,9 @@ export function openWorkspace(dialog,source,load,site){
   const devices=group(rows,deviceKey)
   const q=s=>dialog.querySelector(s)
   const sections=['Overview','Compare','Device passports','Incident timeline','Digital twin','Floor plan','Traffic','Lease planning','Private export','Plugin catalog','IP investigation','Operational checks','LLDP neighbors']
-  dialog.innerHTML='<div class="studioHead"><div><strong>Network operations</strong><small>'+esc(site||'All sites')+' · '+(data.demo?'Demo · ':'')+'Snapshot '+esc(date(data.time))+'</small></div><button id="exitStudio">Close</button></div>'+
+  dialog.innerHTML='<div class="studioHead"><div><strong>Network operations</strong><small></small></div><button id="exitStudio">Close</button></div>'+
     '<div class="studioBody"><aside>'+sections.map((s,i)=>'<button data-page="'+i+'">'+s+'</button>').join('')+'</aside><div class="pane"></div></div>'
+  q('.studioHead small').textContent=(site||'All sites')+' · '+(data.demo?'Demo · ':'')+'Snapshot '+date(data.time)
   const pane=q('.pane')
   const version=()=>q('aside .chosen')?.dataset.page
   let background=''
@@ -189,9 +190,10 @@ export function openWorkspace(dialog,source,load,site){
       const pins=Array.from(group(floors[q('#chooseFloor').value],r=>JSON.stringify([r.x,r.y])).values())
       const svg='<svg viewBox="0 0 800 400" role="group" aria-label="Attachment points">'+
         '<defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0 H0 V40" stroke="#cadce1" fill="none"/></pattern></defs><rect width="800" height="400" fill="url(#grid)"/>'+
-        (background?'<image href="'+esc(background)+'" width="800" height="400" preserveAspectRatio="none"/>':data.demo?'<path d="M10 10H790V390H10Z M10 175H210 M270 175H535 M590 175H790 M300 10V175 M550 230V390 M10 230H165 M225 230H650 M715 230H790" fill="none" stroke="#93aeb7" stroke-width="6"/>':'')+
+        (background?'<image width="800" height="400" preserveAspectRatio="none"/>':data.demo?'<path d="M10 10H790V390H10Z M10 175H210 M270 175H535 M590 175H790 M300 10V175 M550 230V390 M10 230H165 M225 230H650 M715 230H790" fill="none" stroke="#93aeb7" stroke-width="6"/>':'')+
         pins.map(([r],i)=>'<g role="button" tabindex="0" aria-label="Point '+(i+1)+'" data-pin="'+i+'" transform="translate('+Math.max(17,Math.min(783,r.x*8))+' '+Math.max(17,Math.min(383,r.y*4))+')"><circle r="16"/><text text-anchor="middle" dy="5">'+(i+1)+'</text></g>').join('')+'</svg>'
       const map=q('#planView');map.innerHTML=svg
+      if(background)map.querySelector('image').setAttribute('href',background)
       const show=i=>{q('#pinList').innerHTML=table(['Point','Device','IP','Attachment','Status'],pins[i].map(r=>[Number(i)+1,who(r),r.ip,r.path.join(' → '),r.state]))}
       map.onclick=map.onkeydown=e=>{
         const pin=e.target.closest('[data-pin]')

@@ -20,7 +20,7 @@ const lock=JSON.parse(git('show',commit+':integrations/package-lock.json'))
 for(const [path,item] of Object.entries(lock.packages)){
   if(!path)continue
   const name=path.split('node_modules/').at(-1)
-  const ref='pkg:npm/'+name.replace('@','%40')+'@'+item.version
+  const ref='pkg:npm/'+name.replaceAll('@','%40')+'@'+item.version
   const [algorithm,digest]=item.integrity.split('-')
   if(algorithm!=='sha512')throw Error('Check package checksum type')
   components.push({type:'library',name,version:item.version,'bom-ref':path,purl:ref,scope:'optional',

@@ -11,7 +11,7 @@ import {login} from './login.js'
 const origin='https://dashboard.example'
 const file=fileURLToPath(import.meta.url)
 const docker=(...args)=>execFileSync('docker',args,{encoding:'utf8',timeout:180000}).trim()
-const image='quay.io/keycloak/keycloak:26.4.7'
+const image='quay.io/keycloak/keycloak:26.4.7@sha256:9409c59bdfb65dbffa20b11e6f18b8abb9281d480c7ca402f51ed3d5977e6007'
 async function lab(){
   const dir=mkdtempSync(join(tmpdir(),'addrtrail-keycloak-'))
   const key=join(dir,'key.pem'),cert=join(dir,'cert.pem')

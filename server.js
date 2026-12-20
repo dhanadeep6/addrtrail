@@ -307,7 +307,7 @@ function serve(req,res){
     res.end()
   })
 }
-const certs=config.clientCA?{ca:readFileSync(config.clientCA),requestCert:true,rejectUnauthorized:false}:{}
+const certs=config.clientCA?{ca:readFileSync(config.clientCA),requestCert:true,rejectUnauthorized:config.requireClientCertificate===true}:{}
 const server=tls?https.createServer({key:readFileSync(config.key),cert:readFileSync(config.cert),...certs},serve):http.createServer(serve)
 server.requestTimeout=30000
 server.headersTimeout=10000
