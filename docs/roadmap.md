@@ -1,4 +1,4 @@
-# AddrTrail v0.8 pilot
+# AddrTrail v0.9 pilot
 
 Read the [enterprise guide](enterprise.md) for the current pilot. See [Notifications](notifications.md) for external delivery and the README for source provenance. See [Operational readiness](readiness.md) for the v0.6 features and remaining acceptance criteria.
 

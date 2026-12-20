@@ -51,6 +51,10 @@ Open [localhost:8443](http://127.0.0.1:8443) on the server. Copy the viewer toke
 
 Follow the [setup guide](docs/operations.md) for Windows DHCP, multi-site monitoring, Docker with TLS, agent installation and network profiles. The dashboard refreshes every 10 seconds. Windows address changes trigger a report with periodic polling as a fallback.
 
+## AddrTrail v0.9 reliability pilot
+
+[Configure database and gateway failover](docs/enterprise.md#multiple-postgresql-routes) and follow the [recovery and load checks](docs/readiness.md). Cluster nodes can recover rapid Wi-Fi and Ethernet handoffs between polls. The new PostgreSQL routes and Windows backup gateway are optional. The SQLite-only demo still works without additional packages.
+
 ## AddrTrail v0.8 pilot
 
 Open **Operations → LLDP neighbors** to see the demo switch links. See the [enterprise staging guide](docs/enterprise.md) for optional OpenID Connect, agent administration, shared PostgreSQL observations, application failover, DHCP usage alerts and local AI triage. Browse the [community catalog](plugins/README.md).

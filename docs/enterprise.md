@@ -1,4 +1,4 @@
-# AddrTrail 0.8 staging guide
+# AddrTrail 0.9 staging guide
 
 Start with a separate staging directory and an isolated database. Back up existing configuration, keys and data. These additions are opt-in. The default SQLite installation still runs with Node.js 24 alone.
 
@@ -66,9 +66,23 @@ Use a dedicated database with a least-privileged login able to create and mainta
 }
 ~~~
 
-Enabling this starts live reporting from the shared table. Existing local snapshots are not imported. Wait for fresh uploads before routing readers. A write updates one latest snapshot per source. Other nodes poll revisions every two seconds. Intermediate changes can be missed on standby. Archive frames, sessions, transitions, notifications and analytics stay local. Run external notifications on only one node to avoid duplicates. Switching back to SQLite uses the local copies available there. Never reuse retired source names for different devices.
+Enabling this starts live reporting from the shared table. Existing local snapshots are not imported. Wait for fresh uploads before routing readers. A write updates one latest snapshot per source. Other nodes poll revisions every two seconds. Each agent snapshot also carries up to 32 recent preferred-route changes. Standby nodes import changes from the last 90 seconds once by reference. Longer outages, additional changes and other intermediate observations can still leave gaps. These short handoff records can remain inside the latest stored snapshot until it is replaced or pruned. Archive frames, sessions, the full transition history, notifications and analytics stay local. Run external notifications on only one node to avoid duplicates. Switching back to SQLite uses the local copies available there. Never reuse retired source names for different devices.
 
-The local health endpoint GET /healthz returns 503 after 12 seconds without successful shared synchronization. In shared mode the API stops serving on that node until it recovers. Monitor actual collector freshness separately via /api/ready. Use a managed highly available PostgreSQL service and arrange backups separately. Shared storage adds a database dependency and does not automatically replicate its own database server.
+The local health endpoint GET /healthz returns 503 on failed synchronization or after 12 seconds without successful shared synchronization. In shared mode the API stops serving on that node until it recovers. Monitor actual collector freshness separately via /api/ready. Use a managed highly available PostgreSQL service and arrange backups separately. Shared storage adds a database dependency and does not automatically replicate its own database server.
+
+### Multiple PostgreSQL routes
+
+Optionally add **alternates** inside postgres. Each entry supplies a host and optionally a port, default 5432.
+
+~~~json
+"alternates": [
+  {"host":"pg-secondary.example.org","port":5432}
+]
+~~~
+
+Use only trusted routes to the same replicated database with matching credentials and certificates. Keep replication, single-writer fencing, backups and promotion under independent database management. Never configure two unrelated writable databases. A new process cannot identify an incorrect database from its name alone.
+
+The server checks whether the current endpoint accepts writes, then tries up to three alternates if necessary. It stays on the working route. A failed write is never automatically replayed. An active node rejects missing or lower revisions for unexpired sources it previously loaded. This in-memory check cannot detect every divergence and resets on restart. During a database outage API requests can return 503. Monitor **Operations → Operational checks** with a global viewer, or inspect the addrtrail_database_endpoint and addrtrail_database_failovers_total metrics. The endpoint index starts at one. No credentials or hostnames are displayed.
 
 ## Automatic application failover
 
@@ -84,7 +98,11 @@ Use an existing redundant load balancer or run **npm run gateway -- private/gate
 
 Set bind to the appropriate protected management interface. Both nodes must present trusted TLS certificates for the public servername. The gateway relays TCP and checks HTTPS health every three seconds. The first healthy server takes new connections. Failure to connect before forwarding bytes tries another server. In-flight requests are never replayed. Clients must reconnect and may need to sign in again. The gateway itself needs redundant deployment for service continuity. Session state and the selected history can change on failback.
 
-**Lab only** — with an empty PostgreSQL test instance on 127.0.0.1:15483, database and user postgres and TRIAL_PASSWORD set, run **node integrations/cluster-check.js**. It creates synthetic reports under a random cluster identifier, starts local HTTP instances and tests primary loss through one front door. Dispose of the lab database afterward. Production TLS checks and database-provider failover require separate staging trials.
+### Windows collector continuity
+
+For continuous polling with Collect.ps1 or a new installation with Install-Agent.ps1, add **-BackupServer https://gateway-b.example.org:9443** alongside **-Server https://gateway-a.example.org:9443**. Both origins must be distinct HTTPS gateways authorized for the same cluster and collector token. After a transport failure or server error, the collector sends its next freshly collected sample through the other gateway. It stays there until a similar failure. Client errors such as invalid credentials do not switch gateways. Preview and one-shot runs do not fail over. Existing scheduled tasks require an explicit argument update. Each gateway still needs separate hosting and monitoring.
+
+**Lab only** — with an empty PostgreSQL test instance on 127.0.0.1:15483, database and user postgres and TRIAL_PASSWORD set, run **node integrations/cluster-check.js**. It creates synthetic reports under a random cluster identifier, starts local HTTP instances and tests primary loss through one front door. Run **node integrations/database-check.js** in the same disposable lab to interrupt a database route, check cold-start fallback and reject regressed revisions. The test uses two paths to the same PostgreSQL instance. Dispose of the lab database afterward. Production TLS checks and database-provider failover require separate staging trials.
 
 ## Topology, analytics and triage
 

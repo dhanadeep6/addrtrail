@@ -71,7 +71,7 @@ Run **npm run offline** from a reviewed Git checkout. It packages the committed 
 
 Run **npm run lab** for synthetic plugin cases, or supply a suite path after -- using plugins/lab.json as a template. Use anonymized captures only. Each case checks normalized IP, MAC and state or an exact expected error at Unix time 1700000000. No device requests are made.
 
-For a two-reader trial with periodic updates, run **npm run pilot-load -- 60 2**. Choose 1–86400 seconds and 1–16 readers. Each request parses 10,000 rows. Run on an isolated test host and record hardware, p95 latency and failures. A short test does not establish production capacity.
+For a two-reader trial with periodic updates, run **npm run pilot-load -- 60 2**. Choose 1–604800 seconds and 1–16 readers. Each request parses 10,000 rows. Run on an isolated test host and record hardware, p95 latency and failures. Cumulative JSON summaries report read latency, completed uploads and SQLite file size roughly once per minute. Only the final summary has complete set to true. Capture output to a restricted log and monitor disk space. The temporary database is removed after the test. A short test does not establish production capacity. For a controlled recovery drill run **node --test tests/recovery-drill.test.js**. It backs up a synthetic live database and starts an isolated replacement to verify replay, trace and route history.
 
 With cloud access disabled and an installed local Ollama model, run **node scripts/ai-check.js MODEL**. Review the answer against the synthetic handoff. A generated explanation cannot establish attribution.
 
