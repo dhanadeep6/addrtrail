@@ -16,14 +16,15 @@ export async function database(options,Pool){
     pool.on('error',()=>console.error('PostgreSQL connection unavailable'))
     return pool
   })
-  let index=0,current=null,failovers=0
+  let index=0,current=null,failovers=0,initialized=false
   async function select(){
     for(let i=0;i<pools.length;i++){
       const candidate=(index+i)%pools.length
       try{
         const result=await pools[candidate].query("SELECT NOT pg_is_in_recovery() AND current_setting('transaction_read_only')='off' AS writable")
         if(!result.rows[0]?.writable)continue
-        if(index!==candidate&&current!==null)failovers++
+        if(index!==candidate&&initialized)failovers++
+        initialized=true
         index=candidate
         current=pools[index]
         return

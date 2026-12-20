@@ -1,3 +1,4 @@
+import pg from 'pg'
 import net from 'node:net'
 import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
@@ -36,6 +37,17 @@ try{
   let observed
   reader=await shared(primary,sources,(id,source,row)=>{observed=row.at})
   assert.equal(observed,snapshot.at+1)
+  const lab=new pg.Client({host:'127.0.0.1',port:15483,user:'postgres',database:'postgres',password:process.env.TRIAL_PASSWORD})
+  await lab.connect()
+  try{
+    const change=revision=>lab.query("UPDATE addrtrail_live SET revision=$1 WHERE cluster=$2 AND source='office'",[revision,cluster])
+    await change(1)
+    await assert.rejects(store.sync(),/behind/)
+    assert.equal(store.healthy(),false)
+    await change(2)
+    await store.sync()
+    assert.equal(store.healthy(),true)
+  }finally{await lab.end()}
   console.log('Verified alternate PostgreSQL route after active connection loss and on cold start')
 }finally{
   if(proxy.listening)proxy.close()

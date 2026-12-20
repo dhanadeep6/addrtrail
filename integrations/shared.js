@@ -10,7 +10,7 @@ export async function shared(options,sources,save,retentionDays){
   await pool.query(`CREATE TABLE IF NOT EXISTS addrtrail_live(
     cluster text NOT NULL, source text NOT NULL, revision bigint NOT NULL, observed bigint NOT NULL,
     payload jsonb NOT NULL, PRIMARY KEY(cluster,source))`)
-  const revisions=new Map()
+  const revisions=new Map(),receipts=new Map()
   let last=0,ongoing=false,pruned=0
   function accept(id,revision,payload){
     if(!Object.hasOwn(sources,id)||sources[id].kind!==payload.kind||BigInt(revision)<=(revisions.get(id)??0n))return
@@ -19,6 +19,7 @@ export async function shared(options,sources,save,retentionDays){
     const cutoff=Math.floor(Date.now()/1000)-ttl.agent
     save(id,sources[id],snapshot,recentMoves.filter(m=>m.site===site&&m.at>=cutoff))
     revisions.set(id,BigInt(revision))
+    receipts.set(id,snapshot.at)
   }
   async function sync(){
     if(ongoing)return
@@ -30,9 +31,18 @@ export async function shared(options,sources,save,retentionDays){
         await pool.query('DELETE FROM addrtrail_live WHERE cluster=$1 AND observed<$2',[cluster,now-retentionDays*86400])
         pruned=now
       }
+      const known=new Map(revisions)
       const {rows}=await pool.query('SELECT source,revision FROM addrtrail_live WHERE cluster=$1',[cluster])
-      const present=new Set(rows.map(r=>r.source))
-      for(const id of revisions.keys())if(!present.has(id))revisions.delete(id)
+      const present=new Map(rows.map(r=>[r.source,BigInt(r.revision)]))
+      for(const [id,expected] of known){
+        if(expected!==revisions.get(id))continue // concurrent local upload
+        const actual=present.get(id)??0n
+        if(actual>=expected)continue
+        if(retentionDays&&receipts.get(id)<now-retentionDays*86400){
+          revisions.delete(id)
+          receipts.delete(id)
+        }else throw Error('Database behind the last accepted snapshot')
+      }
       const changed=rows.filter(r=>Object.hasOwn(sources,r.source)&&BigInt(r.revision)!==revisions.get(r.source))
       for(let i=0;i<changed.length;i+=20){
         const ids=changed.slice(i,i+20).map(r=>r.source)

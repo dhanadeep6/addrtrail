@@ -146,7 +146,7 @@ function report(time=now(),replay=false,without=''){
   const range=demo?{oldest:now()-3600,newest:now(),count:61}:frames.range()
   const activity=demo?[{at:time-90,site:'Default',owner:'Eng-023',kind:'Wi-Fi MAC changed',from:'02000000FF03',to:'020000000002',previous:time-110},
     {at:time-160,site:'Default',owner:'Fin-014',kind:'USB adapter moved',from:'Lab-012',to:'Fin-014',previous:time-400}]:bindings.list(time)
-  return {demo,time,cases,deviations,baseline:!!expected,retentionDays:config.retentionDays,health,rows,events,transitions,scopes,range,replay,activity,ai:!!config.model,certificate:!!config.clientCA}
+  return {demo,time,database:cluster?.status(),cases,deviations,baseline:!!expected,retentionDays:config.retentionDays,health,rows,events,transitions,scopes,range,replay,activity,ai:!!config.model,certificate:!!config.clientCA}
 }
 if(config.incidentRoutes?.length)setInterval(()=>alerts.drain(now()).catch(()=>console.error('Incident queue unavailable')),5000).unref()
 if(!demo)setInterval(()=>{if(cluster&&!cluster.healthy())return;try{report()}catch{console.error('Snapshot processing failed. Check database availability.')}},15000).unref()
