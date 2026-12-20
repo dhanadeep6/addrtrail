@@ -1,0 +1,67 @@
+services:
+  etcd1:
+    image: quay.io/coreos/etcd:v3.5.21@sha256:a3ccd299377af4b9968d8cbaaf9722fe354297f11908f74a846075e1e5f4ee89
+    entrypoint: ["/usr/local/bin/etcd"]
+    command:
+      - --name=etcd1
+      - --data-dir=/tmp/data
+      - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd1:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd1:2380
+  etcd2:
+    image: quay.io/coreos/etcd:v3.5.21@sha256:a3ccd299377af4b9968d8cbaaf9722fe354297f11908f74a846075e1e5f4ee89
+    entrypoint: ["/usr/local/bin/etcd"]
+    command:
+      - --name=etcd2
+      - --data-dir=/tmp/data
+      - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd2:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd2:2380
+  etcd3:
+    image: quay.io/coreos/etcd:v3.5.21@sha256:a3ccd299377af4b9968d8cbaaf9722fe354297f11908f74a846075e1e5f4ee89
+    entrypoint: ["/usr/local/bin/etcd"]
+    command:
+      - --name=etcd3
+      - --data-dir=/tmp/data
+      - --initial-cluster=etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd3:2379
+      - --listen-peer-urls=http://0.0.0.0:2380
+      - --initial-advertise-peer-urls=http://etcd3:2380
+  db1:
+    image: addrtrail-patroni:lab
+    depends_on: [etcd1,etcd2,etcd3]
+    environment:
+      PATRONI_NAME: db1
+      PATRONI_RESTAPI_CONNECT_ADDRESS: db1:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: db1:5432
+      PATRONI_SUPERUSER_PASSWORD: ${LAB_PASS:?lab only}
+      PATRONI_REPLICATION_PASSWORD: ${LAB_REPL:?lab only}
+  db2:
+    image: addrtrail-patroni:lab
+    depends_on: [etcd1,etcd2,etcd3]
+    environment:
+      PATRONI_NAME: db2
+      PATRONI_RESTAPI_CONNECT_ADDRESS: db2:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: db2:5432
+      PATRONI_SUPERUSER_PASSWORD: ${LAB_PASS:?lab only}
+      PATRONI_REPLICATION_PASSWORD: ${LAB_REPL:?lab only}
+  db3:
+    image: addrtrail-patroni:lab
+    depends_on: [etcd1,etcd2,etcd3]
+    environment:
+      PATRONI_NAME: db3
+      PATRONI_RESTAPI_CONNECT_ADDRESS: db3:8008
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: db3:5432
+      PATRONI_SUPERUSER_PASSWORD: ${LAB_PASS:?lab only}
+      PATRONI_REPLICATION_PASSWORD: ${LAB_REPL:?lab only}
+  router:
+    build:
+      context: .
+      dockerfile: Routerfile
+    depends_on: [db1,db2,db3]
+    ports: ["127.0.0.1::5432"]

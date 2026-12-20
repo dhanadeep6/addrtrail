@@ -8,6 +8,7 @@
   "scripts": {
     "readiness": "node scripts/readiness.js",
     "endpoint-check": "node scripts/endpoint-check.js",
+    "ha-lab": "docker build -t addrtrail-patroni:lab labs/ha && node integrations/ha-lab.js",
     "promotion-check": "node integrations/promotion-check.js",
     "gateway": "node integrations/gateway.js",
     "agents": "node scripts/agents.js",
